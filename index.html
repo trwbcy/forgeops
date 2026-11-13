@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForgeOps</title>
+<meta name="description" content="Playbook as code: investigasi alert SOC satu langkah, satu query. Jalan 100% di browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1F4B'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%23FF4D9D'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div id="app"></div>
+<noscript>ForgeOps butuh JavaScript buat jalan.</noscript>
+
+<script>
+  // Opsional: isi link tempat lo nyatet backlog flow (misal halaman Issues repo ini).
+  window.ForgeOps = { config: { backlogUrl: '' } };
+</script>
+<script src="assets/app.js"></script>
+
+<!-- DAFTAR FLOW: satu baris per file di folder flows/. Nambah flow = nambah satu baris di sini. -->
+<!-- FLOWS:START -->
+<script src="flows/digital-signer-restriction.js"></script>
+<script src="flows/execution-of-significantly-renamed-lolbin.js"></script>
+<script src="flows/failed-connections.js"></script>
+<script src="flows/in-process-shellcode-protection.js"></script>
+<script src="flows/ioc-xdr-ioc.js"></script>
+<script src="flows/large-upload-https.js"></script>
+<script src="flows/local-analysis-malware.js"></script>
+<script src="flows/lolbin-connected-to-rare-external-host.js"></script>
+<script src="flows/malicious-process-creation.js"></script>
+<script src="flows/malicious-tool.js"></script>
+<script src="flows/multiple-mitre-tactics.js"></script>
+<script src="flows/possible-malicious-dotnet-compilation.js"></script>
+<script src="flows/process-calls-activex-object-with-a-shell-command.js"></script>
+<script src="flows/random-looking-domain-names.js"></script>
+<script src="flows/rare-unsigned-process-execution.js"></script>
+<script src="flows/reverse-shell.js"></script>
+<script src="flows/script-engine-activity.js"></script>
+<script src="flows/staged-malware-activity.js"></script>
+<script src="flows/triage-umum.js"></script>
+<script src="flows/unauthorized-remote-access-tool.js"></script>
+<script src="flows/wildfire-malware.js"></script>
+<!-- FLOWS:END -->
+</body>
+</html>
