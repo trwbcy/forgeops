@@ -1,12 +1,13 @@
 ForgeOps.addFlow({
   id: 'failed-connections',
   title: 'Failed Connections',
-  keys: 'koneksi gagal scanning beacon firewall deny timeout',
+  keys: 'koneksi gagal scanning beacon firewall deny timeout system netbios smb',
 
   inputs: [
     { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
     { id: 'proses', label: 'Proses', placeholder: 'contoh.exe' },
-    { id: 'remote_ip', label: 'IP tujuan', placeholder: '203.0.113.10' }
+    { id: 'remote_ip', label: 'IP tujuan', placeholder: '203.0.113.10' },
+    { id: 'ip_host', label: 'IP host', placeholder: 'dari kolom local_ip' }
   ],
 
   start: 'proses',
@@ -17,7 +18,7 @@ ForgeOps.addFlow({
       lead: 'Time frame ikutin activity time di alert. Liat process paling atas.',
       query: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}" and event_type = ENUM.NETWORK
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
 | alter process = actor_process_image_name, process_path = actor_process_image_path
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count,
        count_distinct(action_remote_port) as port_count by process, process_path
@@ -29,7 +30,8 @@ dataset = xdr_data
       look: [
         ['process_path', 'Jalan dari Temp, AppData, atau ProgramData? Curiga.'],
         ['process', 'LOLBin kayak `powershell.exe`, `cmd.exe`, `rundll32.exe`, atau tool scanning kayak `nmap.exe`.'],
-        ['ip_count', 'Banyak IP beda dari satu process, catet buat langkah berikutnya.']
+        ['ip_count', 'Banyak IP beda dari satu process, catet buat langkah berikutnya.'],
+        ['process = System', 'Kernel Windows (PID 4), signed. Jangan dicap mencurigakan, pilih cabang System.']
       ],
       trap: '"Gagal berarti aman" itu salah. Beacon yang diblokir tetep berarti ada sesuatu di host.',
       branches: [
@@ -44,6 +46,151 @@ dataset = xdr_data
           note: 'Lanjut cek tujuannya.',
           finding: 'Koneksi gagal berasal dari {{proses}}, aplikasi yang dikenal dan signed.',
           next: 'tujuan'
+        },
+        {
+          label: 'Process-nya System',
+          note: 'Kernel Windows. Pelaku aslinya ketutup, jadi cek port dulu.',
+          finding: 'Koneksi berasal dari process System (kernel Windows), sehingga process user-mode yang memicu koneksi tidak terlihat langsung.',
+          next: 'system'
+        }
+      ]
+    },
+
+    system: {
+      title: 'System lewat port apa, dan ke arah mana?',
+      lead: 'Port di atas 49152 udah diringkas jadi satu baris. Catet local_ip-nya.',
+      query: `
+dataset = xdr_data
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter actor_process_image_name ~= "(?i)^system$"
+| alter local_ip = action_local_ip,
+        local_port = if(action_local_port >= 49152, "49152+", to_string(action_local_port)),
+        remote_port = if(action_remote_port >= 49152, "49152+", to_string(action_remote_port))
+| comp count() as conn_count, count_distinct(action_remote_ip) as ip_count,
+       min(_time) as first_seen, max(_time) as last_seen by local_ip, local_port, remote_port
+| sort desc conn_count`,
+      why: {
+        easy: 'System itu kurir. Dia yang nganterin paket, tapi yang nyuruh bisa siapa aja. Jadi liat dulu paketnya lewat pintu mana.',
+        tech: 'SMB, NetBIOS, dan koneksi inbound dicatet atas nama System. Port lokal vs port remote nunjukin host ini yang nanya atau yang ditanya.'
+      },
+      look: [
+        ['137, 138', 'NetBIOS. Rame pas host nyala atau masuk jaringan. Bukan scanning.'],
+        ['local 445/139/135', 'Host lain yang konek ke sini (inbound).'],
+        ['remote 445/139/135', 'Host ini yang konek keluar lewat SMB/RPC.'],
+        ['local_ip', 'IP host pas kejadian. Jangan ambil dari All Endpoints, bisa beda.']
+      ],
+      trap: 'Remote port 49152+ bukan berarti host ini nembak port acak. Biasanya itu port client dari host seberang, cek local_port-nya.',
+      branches: [
+        {
+          label: 'Cuma 137 dan 138',
+          note: 'NetBIOS doang, nggak ada 445, 135, atau 3389.',
+          finding: 'Seluruh aktivitas jaringan process System pada host ini hanya berupa traffic NetBIOS (UDP 137 dan 138), tanpa koneksi SMB (445), RPC (135), maupun RDP (3389).',
+          next: 'lokal'
+        },
+        {
+          label: 'Local 445, 139, atau 135',
+          note: 'Ada host lain yang ngetuk host ini.',
+          finding: 'Terdapat koneksi inbound ke host ini pada port SMB/RPC (local port 445, 139, atau 135).',
+          next: 'pengirim'
+        },
+        {
+          label: 'Remote 445 atau 139 ke 1 sampai 3 IP',
+          note: 'Biasanya mapped drive atau share.',
+          finding: 'Host melakukan koneksi SMB keluar ke sejumlah kecil IP internal.',
+          next: 'server'
+        },
+        {
+          label: 'Remote 445, 139, atau 135 ke banyak IP',
+          note: 'Ciri scanning atau lateral movement.',
+          finding: 'Host melakukan koneksi SMB/RPC keluar ke banyak IP internal, konsisten dengan pola scanning atau lateral movement.',
+          end: 'eskalasi'
+        }
+      ]
+    },
+
+    pengirim: {
+      title: 'Siapa yang ngetuk host ini?',
+      lead: 'Isi IP host dari kolom local_ip. Time frame ikutin first_seen sampe last_seen.',
+      query: `
+dataset = xdr_data
+| filter event_type = ENUM.NETWORK and action_remote_ip = "{{ip_host}}"
+| filter action_remote_port in (445, 139, 135)
+| alter hostname = agent_hostname, process = actor_process_image_name,
+        process_path = actor_process_image_path, signer = actor_process_signature_vendor
+| comp count() as conn_count, min(_time) as first_seen, max(_time) as last_seen
+       by hostname, process, process_path, signer
+| sort desc conn_count`,
+      why: {
+        easy: 'Dari host ini cuma keliatan pintunya diketuk. Siapa yang ngetuk cuma keliatan dari rumah sebelah.',
+        tech: 'Koneksi inbound dicatet atas nama System di host tujuan. Process aslinya ada di host pengirim, jadi query dibalik.'
+      },
+      look: [
+        ['process', 'Agent IT (inventory, scanner, backup) itu wajar. `psexec`, `wmic`, `powershell` dari workstation biasa itu aneh.'],
+        ['hostname', 'Server IT itu wajar. Workstation biasa ngetuk banyak host itu aneh.']
+      ],
+      trap: 'Hasil kosong itu sering. Pengirimnya bisa host tanpa XDR, perangkat jaringan, atau trafiknya broadcast. Kosong bukan berarti aman, lanjut cek sisi lokal.',
+      branches: [
+        {
+          label: 'Tool IT yang dikenal dan signed',
+          note: 'Inventory, scanner, SCCM, atau backup.',
+          finding: 'Koneksi inbound berasal dari tool administrasi IT yang dikenal dan signed.',
+          end: 'fp-admin'
+        },
+        {
+          label: 'Workstation biasa atau tool remote execution',
+          note: 'Misal psexec, wmic, powershell, atau unsigned.',
+          finding: 'Koneksi inbound berasal dari workstation atau tool remote execution yang tidak sesuai dengan aktivitas administrasi IT.',
+          end: 'eskalasi'
+        },
+        {
+          label: 'Kosong',
+          note: 'Pengirim nggak keliatan di XDR.',
+          finding: 'Sumber koneksi inbound tidak terlihat di XDR.',
+          next: 'lokal'
+        }
+      ]
+    },
+
+    lokal: {
+      title: 'Ada yang aneh di host ini pas jam kejadian?',
+      lead: 'Set time picker ke first_seen sampe last_seen. Jangan pake config timeframe, sering error.',
+      query: `
+dataset = xdr_data
+| filter agent_hostname ~= "(?i)^{{hostname}}$"
+    and event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
+| alter process = actor_process_image_name, child_process = action_process_image_name,
+        child_process_path = action_process_image_path,
+        child_signer = action_process_signature_vendor
+| comp count() as exec_count, min(_time) as first_seen, max(_time) as last_seen
+       by process, child_process, child_process_path, child_signer
+| sort asc first_seen`,
+      why: {
+        easy: 'Pengirimnya nggak keliatan, jadi pastiin aja host ini sendiri nggak lagi ngapa-ngapain yang aneh.',
+        tech: 'Kalo trafik System muncul barengan `winlogon.exe`, `userinit.exe`, `explorer.exe`, itu host baru nyala atau login. NetBIOS memang rame di momen itu.'
+      },
+      look: [
+        ['child_process', 'Scanner (`nmap`, `nbtscan`, Advanced IP Scanner), `net.exe`, `nbtstat.exe`, `psexec`.'],
+        ['child_signer', 'Kosong atau vendor nggak jelas, apalagi dari folder user.'],
+        ['first_seen', 'Nempel sama jam login? Itu startup biasa.']
+      ],
+      trap: 'Tool remote (RustDesk, TightVNC, AnyDesk) yang ikut autostart itu bukan penyebab alert ini. Tapi jangan dibuang, catet buat MTH terpisah.',
+      branches: [
+        {
+          label: 'Ada tool scanning, admin, atau binary aneh',
+          finding: 'Ditemukan tool scanning, tool administrasi, atau binary tidak wajar yang berjalan di host pada rentang waktu aktivitas.',
+          end: 'eskalasi'
+        },
+        {
+          label: 'Bersih, cuma service Windows dan aplikasi signed',
+          note: 'Burst-nya pas host nyala atau login.',
+          finding: 'Tidak ditemukan process mencurigakan di host pada rentang waktu aktivitas. Aktivitas bertepatan dengan host menyala atau login, konsisten dengan NetBIOS name resolution normal.',
+          end: 'netbios'
+        },
+        {
+          label: 'Bersih buat alert ini, tapi ada temuan lain',
+          note: 'Misal remote access tool atau aplikasi nggak standar.',
+          finding: 'Tidak ditemukan process yang menjelaskan aktivitas jaringan pada alert ini. Ditemukan temuan lain di host yang ditindaklanjuti secara terpisah.',
+          end: 'netbios-temuan'
         }
       ]
     },
@@ -56,8 +203,8 @@ dataset = xdr_data
           label: 'Per domain',
           text: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}" and event_type = ENUM.NETWORK
-| filter actor_process_image_name = "{{proses}}"
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter process = actor_process_image_name, remote_domain = action_external_hostname
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by process, remote_domain
 | sort desc conn_count`
@@ -66,8 +213,8 @@ dataset = xdr_data
           label: 'Per pemilik IP',
           text: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}" and event_type = ENUM.NETWORK
-| filter actor_process_image_name = "{{proses}}"
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | iploc action_remote_ip loc_asn_org as asn_org, loc_country as country
 | alter process = actor_process_image_name
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by process, asn_org, country
@@ -77,8 +224,8 @@ dataset = xdr_data
           label: 'Per port',
           text: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}" and event_type = ENUM.NETWORK
-| filter actor_process_image_name = "{{proses}}"
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter remote_port = action_remote_port
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by remote_port
 | sort desc conn_count`
@@ -88,6 +235,7 @@ dataset = xdr_data
       look: [
         ['asn_org kosong', 'Biasanya IP internal. Normal.'],
         ['445, 3389, 22, 135, 5985', 'Ke banyak IP internal: ciri scanning.'],
+        ['137, 138', 'NetBIOS, rame pas host nyala. Aman kalo cuma itu.'],
         ['7680', 'Windows Delivery Optimization, tukeran update antar PC. Aman.'],
         ['3478-3481, 8801-8810', 'Trafik meeting (Teams, Zoom). Aman.'],
         ['49152 ke atas', 'P2P atau media realtime. Pastiin dulu arah trafiknya.']
@@ -144,8 +292,8 @@ dataset = xdr_data
       lead: 'Liat selisih waktu antar percobaan ke satu IP itu.',
       query: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}" and event_type = ENUM.NETWORK
-| filter actor_process_image_name = "{{proses}}" and action_remote_ip = "{{remote_ip}}"
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter actor_process_image_name ~= "(?i)^{{proses}}$" and action_remote_ip = "{{remote_ip}}"
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip,
          action_remote_port as remote_port
 | sort asc _time`,
@@ -181,8 +329,8 @@ dataset = xdr_data
           label: 'Per pemilik IP',
           text: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}" and event_type = ENUM.NETWORK
-| filter actor_process_image_name = "{{proses}}"
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | iploc action_remote_ip loc_asn_org as asn_org, loc_country as country
 | alter process = actor_process_image_name
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by process, asn_org, country
@@ -192,8 +340,8 @@ dataset = xdr_data
           label: 'Per port',
           text: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}" and event_type = ENUM.NETWORK
-| filter actor_process_image_name = "{{proses}}"
+| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter remote_port = action_remote_port
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by remote_port
 | sort desc conn_count`
@@ -292,6 +440,33 @@ dataset = xdr_data
       lead: 'Aplikasinya legit, tujuannya yang nggak ngejawab.',
       verdict: 'False Positive',
       next: ['Tulis closure note yang nyebut process, tujuan, port, dan alasan gagalnya.']
+    },
+    netbios: {
+      title: 'Cuma NetBIOS, bukan scanning.',
+      lead: 'System cuma ngurusin name resolution pas host masuk jaringan.',
+      verdict: 'Benign / No Impact',
+      next: [
+        'Tulis closure note: process System, cuma port 137/138, nggak ada 445/135/3389, host bersih.',
+        'Kalo pengirimnya nggak ketemu di XDR, tulis apa adanya. Jangan ditebak.'
+      ]
+    },
+    'netbios-temuan': {
+      title: 'Alert ini aman, tapi host-nya ada temuan lain.',
+      lead: 'Pisahin urusannya biar closure note-nya nggak campur.',
+      verdict: 'Benign / No Impact (buat alert ini)',
+      next: [
+        'Tutup alert ini pake closure note NetBIOS.',
+        'Temuan lainnya bikin MTH terpisah. Kalo remote access tool, lanjut pake flow Unauthorized Remote Access Tool.'
+      ]
+    },
+    'fp-admin': {
+      title: 'Yang ngetuk tool admin IT.',
+      lead: 'Trafiknya dari tool resmi, bukan lateral movement.',
+      verdict: 'Benign / No Impact',
+      next: [
+        'Konfirmasi ke pemilik tool-nya kalo jadwalnya belom jelas.',
+        'Tulis closure note yang nyebut host pengirim, tool, dan port-nya.'
+      ]
     },
     offline: {
       title: 'Trafiknya nggak sampe firewall.',
