@@ -128,7 +128,7 @@ dataset = xdr_data
         {
           label: 'Port khas di QRadar',
           text: `
-SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS waktu,
+SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS event_time,
        LOGSOURCENAME(logsourceid) AS log_source,
        destinationip, destinationport,
        QIDNAME(qid) AS event_name,
@@ -144,15 +144,16 @@ START '{{mulai}}' STOP '{{selesai}}'`
           text: `
 SELECT destinationip, destinationport,
        LOGSOURCENAME(logsourceid) AS log_source,
-       COUNT(*) AS jumlah,
-       MIN(starttime) AS pertama, MAX(starttime) AS terakhir
+       COUNT(*) AS event_count,
+       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE sourceip = '{{ip}}'
   AND LOGSOURCETYPENAME(devicetype) ILIKE '%{{logsource}}%'
   AND NOT INCIDR('10.0.0.0/8', destinationip)
   AND NOT INCIDR('192.168.0.0/16', destinationip)
 GROUP BY destinationip, destinationport, logsourceid
-ORDER BY jumlah DESC
+ORDER BY event_count DESC
 START '{{mulai}}' STOP '{{selesai}}'`
         }
       ],
