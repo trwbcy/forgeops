@@ -102,10 +102,7 @@ dataset = xdr_data
 | filter action_file_path ~= "(?i)[.](php|jsp|jspx|aspx|ashx)$"
 | filter event_sub_type in (ENUM.FILE_CREATE_NEW, ENUM.FILE_WRITE, ENUM.FILE_RENAME)
 | alter file_event = if(event_sub_type = ENUM.FILE_WRITE, "write",
-                     if(event_sub_type = ENUM.FILE_CREATE_NEW, "create",
-                     if(event_sub_type = ENUM.FILE_REMOVE, "delete",
-                     if(event_sub_type = ENUM.FILE_RENAME, "rename",
-                     if(event_sub_type = ENUM.FILE_OPEN, "open", "other")))))
+                     if(event_sub_type = ENUM.FILE_CREATE_NEW, "create", "rename"))
 | fields _time, file_event, actor_process_image_name as process, action_file_path as file_path,
          action_file_sha256 as file_sha256
 | sort asc _time`
