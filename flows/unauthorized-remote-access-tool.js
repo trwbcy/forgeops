@@ -2,7 +2,7 @@ ForgeOps.addFlow({
   id: 'unauthorized-remote-access-tool',
   title: 'Unauthorized Remote Access Tool',
   sub: 'AnyDesk, RustDesk, dan sejenisnya',
-  keys: 'anydesk rustdesk teamviewer ultraviewer rat remote',
+  keys: 'anydesk rustdesk teamviewer ultraviewer rat remote gcapi remote.access',
 
   inputs: [
     { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
@@ -10,7 +10,9 @@ ForgeOps.addFlow({
     { id: 'ip', label: 'IP host', placeholder: 'IP pas eksekusi' },
     { id: 'mulai', label: 'Mulai', placeholder: '2026-01-31 00:00:00' },
     { id: 'selesai', label: 'Selesai', placeholder: '2026-01-31 23:59:59' },
-    { id: 'logsource', label: 'Tipe log source firewall', placeholder: 'nama tipe di QRadar' }
+    { id: 'logsource', label: 'Tipe log source firewall', placeholder: 'nama tipe di QRadar' },
+    { id: 'sha256', label: 'SHA256 komponen', placeholder: 'hash dari alert' },
+    { id: 'kategori_field', label: 'Properti kategori aplikasi', placeholder: 'nama properti di QRadar' }
   ],
 
   start: 'siapa',
@@ -42,7 +44,7 @@ dataset = xdr_data
         ['child_cmdline', 'Ada `--install` atau `--service`? Tanda dipasang sebagai service.'],
         ['_time', 'Catat semua waktu eksekusi, kepake di langkah sesi remote.']
       ],
-      trap: 'Kalo alert-nya Detected (Scanned), file ketemu lewat scan, bukan pas dijalanin. Bisa aja udah lama ada di situ. `contains` juga bisa nyangkut host lain: WS-01 ikut kena WS-010. Ketik hostname lengkap.',
+      trap: 'Kalo alert-nya Detected (Scanned), file ketemu lewat scan, bukan pas dijalanin. Belum bukti pernah dipake. `contains` juga bisa nyangkut host lain: WS-01 ikut kena WS-010. Ketik hostname lengkap.',
       branches: [
         {
           label: 'Installed resmi, emang aplikasi standar IT',
@@ -163,6 +165,7 @@ START '{{mulai}}' STOP '{{selesai}}'`
         ['RustDesk', 'Port 21115 sampai 21119.'],
         ['TeamViewer', 'Port 5938. Bisa fallback ke 443 dan 80.'],
         ['Sesi remote', 'Sesi panjang (lebih dari 300 detik), byte gede, cuma muncul pas tool jalan.'],
+        ['Sesi harian', 'Muncul di jam kerja beberapa hari berturut-turut berarti beneran dipake.'],
         ['Bukan sesi', 'Polling pendek berulang yang tetep ada di luar jam eksekusi, atau DNS doang.']
       ],
       trap: 'Sebelum nyimpulin "nggak ada sesi": pastiin IP host pas eksekusi sama kayak yang lo pake (DHCP bisa ganti), host nggak lagi di jaringan luar, dan IP-nya emang kecatat di log firewall. Agent juga nggak nyatet semua koneksi.',
@@ -175,6 +178,13 @@ START '{{mulai}}' STOP '{{selesai}}'`
           end: 'eskalasi'
         },
         {
+          label: 'Sesi harian di jam kerja, beberapa hari',
+          note: 'Dipake beneran. Cari siapa pemakainya.',
+          said: 'Ada sesi harian di jam kerja selama beberapa hari.',
+          finding: 'Ditemukan sesi remote berulang pada jam kerja selama beberapa hari, menandakan tool digunakan secara aktif.',
+          next: 'pemakai'
+        },
+        {
           label: 'Nggak ada bukti sesi',
           note: 'Kosong, DNS doang, atau polling pendek aplikasi lain.',
           said: 'Nggak ada bukti sesi remote di Cortex maupun firewall.',
@@ -184,10 +194,48 @@ START '{{mulai}}' STOP '{{selesai}}'`
       ]
     },
 
+    pemakai: {
+      title: 'IP itu dipake siapa?',
+      lead: 'Cocokin IP host ke user lewat event logon domain di jam sesi.',
+      lang: 'AQL · QRadar',
+      query: `
+SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS event_time,
+       username, "EventID" AS event_id,
+       LOGSOURCENAME(logsourceid) AS log_source
+FROM events
+WHERE sourceip = '{{ip}}'
+  AND "EventID" IN ('4624', '4768', '4769')
+ORDER BY starttime ASC
+START '{{mulai}}' STOP '{{selesai}}'`,
+      why: 'IP cuma nunjuk device. Yang ditanya di laporan: akun siapa yang lagi make device itu pas sesi jalan.',
+      look: [
+        ['4624', 'Logon berhasil.'],
+        ['4768, 4769', 'Tiket Kerberos. Nunjuk akun yang aktif dari IP itu.']
+      ],
+      trap: 'Akun generik yang dipake bareng bikin atribusi lemah. Jangan nunjuk satu orang dari situ. Hasil kosong atau error? Cek nama properti EventID di QRadar (bisa "Event ID") dan tipenya: coba tanpa kutip, `IN (4624, 4768, 4769)`.',
+      branches: [
+        {
+          label: 'Akun personal',
+          said: 'IP-nya nyambung ke akun personal.',
+          finding: 'IP host pada jam sesi terhubung ke akun domain personal.',
+          next: 'fleet'
+        },
+        {
+          label: 'Akun generik bersama, atau nggak ada logon',
+          said: 'Cuma akun generik bersama, atau nggak ada event logon.',
+          finding: 'IP host pada jam sesi hanya terhubung ke akun generik bersama atau tidak ditemukan event logon, sehingga atribusi pengguna lemah.',
+          next: 'fleet'
+        }
+      ]
+    },
+
     fleet: {
       title: 'Host lain ada yang pake juga?',
       lead: 'Ini yang ngubah satu kasus jadi temuan fleet.',
-      query: `
+      queries: [
+        {
+          label: 'Process di host lain',
+          text: `
 dataset = xdr_data
 | filter event_type = ENUM.PROCESS
     and action_process_image_name ~= "(?i){{tool}}"
@@ -195,11 +243,38 @@ dataset = xdr_data
         child_sha256 = action_process_image_sha256, child_user = action_process_username
 | comp count() as exec_count, min(_time) as first_seen, max(_time) as last_seen
     by hostname, child_process_path, child_sha256, child_user
-| sort desc exec_count`,
+| sort desc exec_count`
+        },
+        {
+          label: 'Hash komponen',
+          text: `
+dataset = xdr_data
+| filter event_type = ENUM.FILE
+| filter action_file_sha256 = "{{sha256}}"
+| alter hostname = agent_hostname, file_path = action_file_path
+| comp min(_time) as first_seen, max(_time) as last_seen by hostname, file_path
+| sort asc first_seen`
+        },
+        {
+          label: 'Remote.Access di QRadar',
+          text: `
+SELECT sourceip, UNIQUECOUNT(destinationip) AS ip_count, COUNT(*) AS event_count,
+       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+FROM events
+WHERE "{{kategori_field}}" = 'Remote.Access'
+  AND LOGSOURCETYPENAME(devicetype) ILIKE '%{{logsource}}%'
+GROUP BY sourceip
+ORDER BY event_count DESC
+START '{{mulai}}' STOP '{{selesai}}'`
+        }
+      ],
       why: 'Kalo tool yang sama ada di banyak host, lebih masuk akal satu tiket buat semuanya plus usulan blokir di level fleet, daripada nutup satu-satu.',
       look: [
         ['hostname', 'Ada host lain selain yang lagi lo pegang?'],
-        ['child_sha256', 'Hash sama berarti file yang sama, kemungkinan disebar dari satu sumber.']
+        ['child_sha256', 'Hash sama berarti file yang sama, kemungkinan disebar dari satu sumber.'],
+        ['file_path', 'DLL komponen kayak `gcapi.dll` AnyDesk bisa nongol di path tanpa nama tool, misal folder backup. Cocokin hash-nya ke kasus lama.'],
+        ['Remote.Access', 'Kategori aplikasi, bukan satu nama tool. Nangkep host tanpa agent juga.']
       ],
       branches: [
         {
@@ -241,12 +316,13 @@ dataset = xdr_data
       ]
     },
     policy: {
-      title: 'Tool nggak terotorisasi, tanpa bukti sesi remote.',
+      title: 'Tool nggak terotorisasi, tanpa tanda intrusi.',
       lead: 'Arahnya ke pelanggaran policy, bukan intrusi. Verdict akhir tetep lo yang pegang.',
       verdict: 'True Positive, policy violation',
       next: [
         'Block hash exe utamanya, bukan cuma DLL komponennya.',
         'Bikin tiket remove ke helpdesk. Hindarin wording yang nuduh user, fokus ke kondisi device dan risikonya.',
+        'Teks tiket jangan pake tanda kutip dua atau backslash. Responder nolak dengan HTTP 400.',
         'Konfirmasi kebutuhan kerjanya ke user dan atasannya.'
       ]
     },
@@ -257,6 +333,7 @@ dataset = xdr_data
       next: [
         'Satu tiket buat semua host, jangan dipecah.',
         'Block hash exe utamanya dan usulin blokir di level fleet.',
+        'Teks tiket jangan pake tanda kutip dua atau backslash. Responder nolak dengan HTTP 400.',
         'Konfirmasi kebutuhan kerjanya ke tiap user dan atasannya.'
       ]
     }

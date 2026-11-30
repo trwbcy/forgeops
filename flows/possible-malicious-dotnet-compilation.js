@@ -32,7 +32,8 @@ dataset = xdr_data
         ['root_process', 'Office, browser, PDF reader, `wscript`, `cscript`, `mshta`: nggak punya alasan ngompilasi.'],
         ['Users/.../Temp', 'Konteks user. Normal.'],
         ['ServiceProfiles/.../Temp', 'Akun service, biasanya automation atau build agent.'],
-        ['Windows/Temp', 'Konteks SYSTEM. Di workstation biasa lebih berat.']
+        ['Windows/Temp', 'Konteks SYSTEM. Di workstation biasa lebih berat.'],
+        ['AI coding agent', '`.codex`, `codex-computer-use.exe`, MCP server lokal, ekstensi Copilot di VS Code. Tetep cek hasilnya dijalanin atau nggak.']
       ],
       branches: [
         {
@@ -103,7 +104,7 @@ dataset = xdr_data
         ['.dll atau .exe', 'Hasil kompilasinya. Catet namanya.'],
         ['_time', 'Koneksi keluar tepat abis kompilasi perlu dijelasin.']
       ],
-      trap: 'Hasil DLL nggak muncul sebagai process. Cek apa yang dilakuin pemanggilnya abis jam kompilasi.',
+      trap: 'Hasil DLL nggak muncul sebagai process. Cek apa yang dilakuin pemanggilnya abis jam kompilasi. Tab kedua kosong cuma valid kalo host-nya ngirim telemetry process.',
       branches: [
         {
           label: 'Dijalanin, terus konek ke tujuan asing',
@@ -120,6 +121,12 @@ dataset = xdr_data
           label: 'Nggak pernah dijalanin',
           finding: 'Hasil kompilasi tidak pernah dijalankan.',
           next: 'pemanggil'
+        },
+        {
+          label: 'Diblok pas ditulis, nggak pernah jalan',
+          note: 'Agent nge-block file-nya waktu ditulis ke disk.',
+          finding: 'Hasil kompilasi diblok agent saat ditulis ke disk dan tidak pernah dijalankan.',
+          next: 'pemanggil'
         }
       ]
     },
@@ -130,7 +137,8 @@ dataset = xdr_data
       manual: [
         'Liat kolom `process_cmdline` dari query langkah pertama.',
         'Yang dicari: encoded command, `IEX`, `DownloadString`, `-w hidden`.',
-        'Kalo akarnya AI coding agent, cek juga: source-nya di folder project user, dan jam kompilasinya wajar buat user itu.'
+        'Kalo akarnya AI coding agent, cek juga: source-nya di folder project user, dan jam kompilasinya wajar buat user itu.',
+        'Contoh FP: launcher GUI aplikasi bikinan user (`csc /target:winexe` plus `System.Windows.Forms`), atau tool tracing bikinan AI coding agent di folder `.codex`.'
       ],
       trap: 'Nutup gara-gara induknya AI coding agent. Agent yang sah bisa kena prompt injection.',
       branches: [
@@ -166,7 +174,10 @@ dataset = xdr_data
     known: {
       title: 'Pola yang udah dikenal.',
       verdict: 'Known Issue',
-      next: ['Sebut baris register-nya. Tulis apa yang dikompilasi dan hasilnya diapain, bukan cuma nama tool-nya.']
+      next: [
+        'Sebut baris register-nya. Tulis apa yang dikompilasi dan hasilnya diapain, bukan cuma nama tool-nya.',
+        'Kalo akarnya AI coding agent: boleh-nggaknya dipake di laptop kantor itu keputusan kebijakan, tanyain ke L2/L3.'
+      ]
     },
     fp: {
       title: 'Kompilasi dari tool yang sah.',
@@ -175,7 +186,8 @@ dataset = xdr_data
       next: [
         'Kalo user belum bisa dihubungin, jangan ditutup dulu.',
         'Daftarin ke register: host, user, akar rantai, apa yang dikompilasi, hasilnya dijalanin atau nggak, yang konfirmasi.',
-        'Exception: host + user + akar rantai dengan path persis. Jangan exclude csc.exe secara global.'
+        'Exception: host + user + akar rantai dengan path persis. Jangan exclude csc.exe secara global.',
+        'Kalo akarnya AI coding agent: boleh-nggaknya dipake di laptop kantor itu keputusan kebijakan, tanyain ke L2/L3.'
       ]
     }
   }

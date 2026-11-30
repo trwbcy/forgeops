@@ -135,7 +135,12 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path ~= "[.](zip|7z|rar|tar|gz)$"
-| fields _time, event_sub_type, action_file_path as file_path, action_file_size as file_size,
+| alter file_event = if(event_sub_type = ENUM.FILE_WRITE, "write",
+                     if(event_sub_type = ENUM.FILE_CREATE_NEW, "create",
+                     if(event_sub_type = ENUM.FILE_REMOVE, "delete",
+                     if(event_sub_type = ENUM.FILE_RENAME, "rename",
+                     if(event_sub_type = ENUM.FILE_OPEN, "open", "other")))))
+| fields _time, file_event, action_file_path as file_path, action_file_size as file_size,
          actor_process_image_name as process, actor_effective_username as user
 | sort asc _time`
         },

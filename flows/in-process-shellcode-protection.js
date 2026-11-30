@@ -25,12 +25,21 @@ ForgeOps.addFlow({
         easy: 'Koki yang bikin bumbu sendiri di dapur, sama penyusup yang nyampurin sesuatu ke masakan. Dari luar sama-sama "ada yang dicampur di panci".',
         tech: 'Modul ini ngawasin kode yang jalan dari memori yang bukan bagian file program mana pun, terus manggil API sensitif. JIT yang sah juga bikin kode di memori.'
       },
+      look: [
+        ['`explorer.exe` disentuh helper office', 'Contoh `pintaskbar.exe` WPS buat pin shortcut ke taskbar. Helper yang ngatur shortcut atau default app sering keliatan kayak injeksi. Cek signer dan rantainya dulu.']
+      ],
       trap: 'Nutup gara-gara nama aplikasinya. Nama aplikasi bukan jawaban, versi dan dokumennya yang nentuin.',
       branches: [
         {
           label: 'Process sistem tanpa JIT, unsigned, atau dari Temp',
           finding: 'Process {{proses}} adalah process sistem tanpa JIT, unsigned, atau berjalan dari folder user-writable.',
           end: 'eskalasi'
+        },
+        {
+          label: '`explorer.exe` disentuh helper signed aplikasi terpasang',
+          note: 'Isi kolom proses pake nama helper-nya.',
+          finding: 'Aktivitas pada explorer.exe dipicu oleh helper signed dari aplikasi yang terpasang ({{proses}}).',
+          next: 'abis'
         },
         {
           label: 'Versi masuk range yang pernah dieksploitasi, atau nggak yakin',
@@ -53,7 +62,12 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path contains "{{nama_dokumen}}"
-| fields _time, event_sub_type, actor_process_image_name as process, action_file_path as file_path,
+| alter file_event = if(event_sub_type = ENUM.FILE_WRITE, "write",
+                     if(event_sub_type = ENUM.FILE_CREATE_NEW, "create",
+                     if(event_sub_type = ENUM.FILE_REMOVE, "delete",
+                     if(event_sub_type = ENUM.FILE_RENAME, "rename",
+                     if(event_sub_type = ENUM.FILE_OPEN, "open", "other")))))
+| fields _time, file_event, actor_process_image_name as process, action_file_path as file_path,
          actor_effective_username as user
 | sort asc _time`,
       why: 'Shellcode di aplikasi office hampir selalu datang lewat dokumen yang dibuka. Ini pembeda terbesar antara JIT wajar dan exploit.',

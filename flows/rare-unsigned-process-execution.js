@@ -128,7 +128,9 @@ dataset = xdr_data
         title: 'Abis jalan, dia ngapain?',
         lead: 'Bagian paling nentuin, dan paling sering dilewatin pas buru-buru.',
         queries: perilaku,
-        look: lihatPerilaku,
+        look: lihatPerilaku.concat([
+          ['AI coding agent', '`.codex`, `codex-computer-use.exe`, MCP server lokal, ekstensi Copilot di VS Code. Tetep cek hasilnya dijalanin atau nggak.']
+        ]),
         trap: 'Nol baris bukan berarti bersih. Agent nggak nyatet semua koneksi, terutama UDP.',
         branches: [
           {
@@ -142,6 +144,12 @@ dataset = xdr_data
             note: 'Download browser, email, USB, atau installer.',
             finding: 'Tidak ditemukan perilaku mencurigakan dan asal file dapat dijelaskan.',
             end: 'pup'
+          },
+          {
+            label: 'Nggak mencurigakan, di-build di laptop ini',
+            note: 'Tool tim sendiri, atau hasil AI coding agent.',
+            finding: 'Tidak ditemukan perilaku mencurigakan dan binary di-build secara lokal (tool internal tim atau hasil AI coding agent).',
+            next: 'sebaran'
           },
           {
             label: 'Nggak mencurigakan, tapi asal file-nya nggak jelas',
@@ -165,6 +173,12 @@ dataset = xdr_data
           {
             label: 'Ada: nama cocok, direktori rapi, jalan lewat scheduled task atau service',
             finding: 'Binary konsisten dengan aplikasi internal: nama sesuai, direktori terstruktur, dan dijalankan melalui scheduled task atau service.',
+            next: 'perilaku-kanan'
+          },
+          {
+            label: 'Tool bikinan tim sendiri, ada yang ngaku',
+            note: 'Source dan pemiliknya jelas.',
+            finding: 'Binary merupakan tool internal buatan tim sendiri dengan pemilik yang jelas.',
             next: 'perilaku-kanan'
           },
           {
@@ -256,7 +270,9 @@ dataset = xdr_data
         next: [
           'Konfirmasi ke pemilik aplikasi kalo deployment-nya emang direncanain.',
           'Tulis alasannya di closure note: path, cara dijalanin, modul dan koneksi.',
-          'Kalo deployment-nya tetap dan bakal muncul lagi, usulin exception.'
+          'Kalo deployment-nya tetap dan bakal muncul lagi, usulin exception.',
+          'Tool tim sendiri atau hasil AI coding agent: rekomendasiin binary-nya di-sign dan didaftarin ke register per hash.',
+          'Kalo pemicunya AI coding agent: boleh-nggaknya dipake di laptop kantor itu keputusan kebijakan, tanyain ke L2/L3.'
         ]
       }
     }
