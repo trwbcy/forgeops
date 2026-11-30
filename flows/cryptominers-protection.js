@@ -76,8 +76,11 @@ dataset = xdr_data
 
     proses: {
       title: 'Ada process miner di host ini?',
-      lead: 'Cari string stratum atau flag miner di command line. Pake rentang 30 hari.',
-      query: `
+      lead: 'Cari flag miner di command line dan script baru di web root. Pake rentang 30 hari.',
+      queries: [
+        {
+          label: 'Flag miner',
+          text: `
 dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
@@ -87,8 +90,32 @@ dataset = xdr_data
 | fields _time, actor_process_image_name as process, action_process_image_name as child_process,
          action_process_image_path as child_process_path, action_process_image_command_line as child_cmdline,
          action_process_image_sha256 as child_sha256, action_process_signature_vendor as child_signer
-| sort asc _time`,
-      why: 'Miner butuh alamat pool dan wallet di command line atau config. Flag kayak `--donate-level` hampir cuma ada di XMRig dan turunannya.',
+| sort asc _time`
+        },
+        {
+          label: 'Script di web root',
+          text: `
+dataset = xdr_data
+| filter agent_hostname contains "{{hostname}}"
+| filter event_type = ENUM.FILE
+| filter actor_process_image_name ~= "(?i)^(httpd|nginx|w3wp|php-fpm|java)"
+| filter action_file_path ~= "(?i)[.](php|jsp|jspx|aspx|ashx)$"
+| filter event_sub_type in (ENUM.FILE_CREATE_NEW, ENUM.FILE_WRITE, ENUM.FILE_RENAME)
+| alter file_event = if(event_sub_type = ENUM.FILE_WRITE, "write",
+                     if(event_sub_type = ENUM.FILE_CREATE_NEW, "create",
+                     if(event_sub_type = ENUM.FILE_REMOVE, "delete",
+                     if(event_sub_type = ENUM.FILE_RENAME, "rename",
+                     if(event_sub_type = ENUM.FILE_OPEN, "open", "other")))))
+| fields _time, file_event, actor_process_image_name as process, action_file_path as file_path,
+         action_file_sha256 as file_sha256
+| sort asc _time`
+        }
+      ],
+      why: 'Miner butuh alamat pool dan wallet di command line atau config. Flag kayak `--donate-level` hampir cuma ada di XMRig dan turunannya. Di web server, pintu masuknya sering webshell.',
+      look: [
+        ['file_path', 'File script baru di web root (`/var/www`, `inetpub`) itu kandidat webshell.'],
+        ['file_event', 'Cuma create, write, rename. Open dibuang, soalnya web server buka script di tiap request.']
+      ],
       trap: 'Kosong cuma ngebuktiin nggak ada miner kalo host-nya emang ngirim telemetry process. Cek ada event PROCESS lain di jam yang sama.',
       branches: [
         {
@@ -97,8 +124,15 @@ dataset = xdr_data
           end: 'tp'
         },
         {
-          label: 'Kosong, telemetry process jalan normal',
-          finding: 'Tidak ditemukan process dengan parameter mining, sementara telemetry process host berjalan normal.',
+          label: 'Ada file script baru di web root',
+          note: 'Kandidat webshell.',
+          finding: 'Ditemukan file script baru di web root yang ditulis oleh process web server, kandidat webshell.',
+          end: 'tp'
+        },
+        {
+          label: 'Nggak ada process miner, outbound web server ke pool, maupun webshell',
+          note: 'Outbound ke pool dicek di tab kedua langkah arah.',
+          finding: 'Tidak ditemukan process mining, koneksi outbound web server ke mining pool, maupun webshell, sementara telemetry host berjalan normal.',
           next: 'sumber'
         }
       ]
@@ -126,7 +160,7 @@ START '{{mulai}}' STOP '{{selesai}}'`,
         {
           label: 'Nyisir banyak IP dan port, reputasi scanner',
           finding: 'IP {{remote_ip}} melakukan pemindaian ke banyak IP publik dan port, dengan reputasi sebagai scanner internet.',
-          end: 'fp'
+          end: 'known'
         },
         {
           label: 'Cuma nyentuh host ini, atau reputasi nggak jelas',
@@ -138,21 +172,23 @@ START '{{mulai}}' STOP '{{selesai}}'`,
   },
 
   ends: {
-    fp: {
+    known: {
       title: 'Probe dari luar, bukan miner di host ini.',
-      lead: 'Scanner internet yang lagi nyari pool atau proxy miner.',
-      verdict: 'False Positive',
+      lead: 'Probe dari luar yang berulang, tanpa bukti miner atau webshell.',
+      verdict: 'Known Issue',
       next: [
-        'Closure note: arah inbound, process pemilik socket, nggak ada process miner, dan hasil sisir IP sumber.',
+        'Closure note: arah inbound, process pemilik socket, nggak ada process miner, outbound ke pool, maupun webshell, plus hasil sisir IP sumber.',
+        'Catet pola probe dan IP sumbernya di register biar case berikutnya cepet.',
         'Usulin block IP sumber di perimeter kalo masih aktif. Opsional, bukan syarat nutup.'
       ]
     },
     tp: {
-      title: 'Ada miner di host ini.',
-      lead: 'Process miner, atau koneksi keluar ke pool.',
+      title: 'Ada miner atau webshell di host ini.',
+      lead: 'Process miner, koneksi keluar ke pool, atau webshell.',
       verdict: 'True Positive, eskalasi',
       next: [
         'Eskalasi ke L2, bawa process, command line, hash, dan pool atau IP tujuan.',
+        'Webshell: jangan dihapus dulu. Amankan path dan hash-nya buat L2.',
         'Kalo host-nya web server publik, cari jalur masuknya: exploit aplikasi web atau credential bocor.',
         'Isolate atau matiin process-nya sesuai keputusan L2. Catet alasannya di tiket.'
       ]

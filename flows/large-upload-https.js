@@ -150,10 +150,10 @@ dataset = xdr_data
 dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
-| alter hari = format_timestamp("%Y-%m-%d", _time)
-| comp sum(action_total_upload) as total_upload by hari
+| alter event_date = format_timestamp("%Y-%m-%d", _time)
+| comp sum(action_total_upload) as total_upload by event_date
 | alter upload_mb = divide(total_upload, 1048576)
-| sort asc hari`
+| sort asc event_date`
         }
       ],
       why: {
