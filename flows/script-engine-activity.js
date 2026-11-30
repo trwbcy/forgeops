@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'script engine powershell activity behavioral threat protection btp python node wscript encoded',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' }
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' }
   ],
 
   start: 'status',
@@ -190,7 +190,7 @@ dataset = xdr_data
     },
     eskalasi: {
       title: 'Ini perlu dieskalasi ke L2.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Bawa rule ID, command line utuh (plus hasil decode), folder script, akar rantai, dan user.',
         'Cek apa yang kejadian abis script jalan: file yang ditulis dan koneksi keluar.',

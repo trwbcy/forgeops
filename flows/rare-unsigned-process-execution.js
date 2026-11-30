@@ -50,7 +50,7 @@ dataset = xdr_data
     keys: 'unsigned binary jarang rare scheduled task aplikasi internal pup',
 
     inputs: [
-      { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+      { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
       { id: 'binary', label: 'Binary', placeholder: 'contoh.exe' }
     ],
 
@@ -181,6 +181,7 @@ dataset = xdr_data
         lead: 'Aplikasi internal pun tetep dicek kelakuannya.',
         queries: perilaku,
         look: lihatPerilaku,
+        trap: 'Nol baris bukan berarti bersih. Agent nggak nyatet semua koneksi, terutama UDP.',
         branches: [
           {
             label: 'Sesuai',
@@ -236,13 +237,13 @@ dataset = xdr_data
       pup: {
         title: 'PUP atau software yang nggak diinginkan.',
         lead: 'Bukan serangan, tapi tetep perlu dibersihin.',
-        verdict: 'False Positive atau Known Issue',
+        verdict: 'False Positive, atau Known Issue kalo udah tercatat',
         next: ['Konfirmasi ke user.', 'Laporin ke IT buat di-uninstall.']
       },
       eskalasi: {
         title: 'Belom bisa dijelasin. Eskalasi.',
         lead: 'Asal-usul atau perilakunya nggak cocok sama cerita aplikasi biasa.',
-        verdict: 'Eskalasi ke L2',
+        verdict: 'Belum ditutup, eskalasi ke L2',
         next: [
           'Bawa hostname, path, hash, cara dijalanin, dan hasil cek perilaku.',
           'Siapin satu pertanyaan spesifik yang mau dijawab L2.'

@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'net dotnet compile csc vbc cvtres add-type compilation kompilasi',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'pemanggil', label: 'Proses pemanggil', placeholder: 'powershell.exe' }
   ],
 
@@ -69,7 +69,7 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter actor_process_image_name in ("csc.exe", "cvtres.exe", "powershell.exe")
-| fields _time, event_sub_type, actor_process_image_name as process, action_file_path as file_path,
+| fields _time, actor_process_image_name as process, action_file_path as file_path,
          actor_effective_username as user
 | sort asc _time`
         },
@@ -92,8 +92,9 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{pemanggil}}"
 | filter event_type = ENUM.FILE or event_type = ENUM.NETWORK
-| fields _time, event_type, event_sub_type, action_file_path as file_path,
-         action_external_hostname as domain, action_remote_ip as remote_ip, action_remote_port as remote_port
+| alter event = if(event_type = ENUM.FILE, "file", if(event_type = ENUM.NETWORK, "network", "other"))
+| fields _time, event, action_file_path as file_path,
+         action_external_hostname as remote_domain, action_remote_ip as remote_ip, action_remote_port as remote_port
 | sort asc _time`
         }
       ],
@@ -156,7 +157,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi.',
       lead: 'Akar rantai nggak wajar, atau hasil kompilasinya ngelakuin hal yang nggak bisa dijelasin.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Eskalasi ke L2 bawa akar rantai, folder Temp, file .cmdline dan source, hasil kompilasi, dan aktivitas abisnya.',
         'Cek pola yang sama di host lain, apalagi server.'

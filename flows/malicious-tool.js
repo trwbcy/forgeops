@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'hacktool psexec sysinternals scanner nmap pentest crack keygen activator credential password recovery',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'nama_file', label: 'Nama file', placeholder: 'tool.exe' },
     { id: 'sha256', label: 'SHA256', placeholder: 'hash dari alert' }
   ],
@@ -217,7 +217,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi.',
       lead: 'Tool berisiko tinggi, nggak ada yang ngaku, atau dipake di luar tugas.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Buat pembaca credential atau tool tanpa pemilik, isolate endpoint masuk akal. Catet alasannya di tiket.',
         'Block hash tool-nya.',

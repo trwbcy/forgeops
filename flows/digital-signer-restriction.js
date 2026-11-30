@@ -4,7 +4,7 @@ ForgeOps.addFlow({
   keys: 'sertifikat certificate signer revoked expired kedaluwarsa invalid restriction blokir',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'nama_file', label: 'Nama file', placeholder: 'setup.exe' }
   ],
 
@@ -19,7 +19,8 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS
 | filter action_process_image_name = "{{nama_file}}"
-| fields _time, event_sub_type, action_process_image_path as child_process_path, action_process_image_sha256 as child_sha256,
+| alter process_event = if(event_sub_type = ENUM.PROCESS_START, "start", "other")
+| fields _time, process_event, action_process_image_path as child_process_path, action_process_image_sha256 as child_sha256,
          action_process_signature_vendor as child_signer, action_process_signature_status as child_sign_status,
          actor_process_image_name as process, actor_effective_username as user
 | sort desc _time`,
@@ -179,7 +180,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi.',
       lead: 'Sertifikat bermasalah, atau user nggak kenal file-nya.',
-      verdict: 'Eskalasi, kandidat True Positive',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Eskalasi ke L2 bawa signer, status sertifikat, hash, path, dan asal file.',
         'Cek sebaran hash dan signer yang sama di fleet. Sertifikat curian biasanya dipake buat lebih dari satu file.',

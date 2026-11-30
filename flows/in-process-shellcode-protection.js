@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'shellcode exploit protection jit memori injection wps office dokumen cve',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'proses', label: 'Proses yang kena', placeholder: 'contoh.exe' },
     { id: 'nama_dokumen', label: 'Nama dokumen', placeholder: 'laporan.xlsx' }
   ],
@@ -106,7 +106,8 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter event_type = ENUM.FILE or event_type = ENUM.REGISTRY
-| fields _time, event_type, event_sub_type, action_file_path as file_path,
+| alter event = if(event_type = ENUM.FILE, "file", if(event_type = ENUM.REGISTRY, "registry", "other"))
+| fields _time, event, action_file_path as file_path,
          action_registry_key_name as reg_key, action_registry_value_name as reg_value
 | sort asc _time`
         }
@@ -139,8 +140,8 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter event_type = ENUM.NETWORK
-| alter remote_ip = action_remote_ip, remote_port = action_remote_port, domain = action_external_hostname
-| comp count() as conn_count by remote_ip, remote_port, domain
+| alter remote_ip = action_remote_ip, remote_port = action_remote_port, remote_domain = action_external_hostname
+| comp count() as conn_count by remote_ip, remote_port, remote_domain
 | sort desc conn_count`,
       look: [['remote_port 53', 'DNS langsung ke resolver publik, bukan DNS internal: catet sebagai temuan samping.']],
       branches: [
@@ -167,7 +168,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi ke L2 segera.',
       lead: 'Kemungkinan exploit dokumen atau process injection.',
-      verdict: 'Eskalasi, kandidat True Positive',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Bawa process, versi, hash, dokumen dan asalnya, process anak, modul, dan koneksi.',
         'Kalo dokumennya dari email, cari penerima lain yang dapet lampiran yang sama.',

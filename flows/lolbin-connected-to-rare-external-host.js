@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'lolbin rare external host known port scripting engine download cradle certutil mshta regsvr32 powershell',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'lolbin', label: 'LOLBin', placeholder: 'powershell.exe' },
     { id: 'domain', label: 'Domain tujuan', placeholder: 'contoh.example' }
   ],
@@ -25,7 +25,7 @@ dataset = xdr_data
          "powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe",
          "curl.exe", "msiexec.exe")
 | fields _time, actor_process_image_name as process, actor_process_command_line as process_cmdline,
-         action_external_hostname as domain, action_remote_ip as remote_ip, action_remote_port as remote_port,
+         action_external_hostname as remote_domain, action_remote_ip as remote_ip, action_remote_port as remote_port,
          causality_actor_process_image_name as root_process, actor_effective_username as user
 | sort asc _time`,
       why: {
@@ -92,7 +92,8 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{lolbin}}"
 | filter event_type = ENUM.FILE or event_type = ENUM.PROCESS
-| fields _time, event_type, event_sub_type, action_file_path as file_path, action_file_sha256 as file_sha256,
+| alter event = if(event_type = ENUM.FILE, "file", if(event_type = ENUM.PROCESS, "process", "other"))
+| fields _time, event, action_file_path as file_path, action_file_sha256 as file_sha256,
          action_process_image_name as child_process, action_process_image_command_line as child_cmdline
 | sort asc _time`,
       trap: 'Berhenti di koneksinya. Yang nentuin apa yang kejadian abis itu.',
@@ -197,7 +198,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi ke L2.',
       lead: 'Jangan ditutup sendiri.',
-      verdict: 'Eskalasi, kandidat True Positive',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Bawa nama LOLBin, command line, akar rantai, tujuan, dan file yang ditulis.',
         'Cek host lain yang nyambung ke tujuan yang sama. Kalo ada, ini udah bukan kasus satu host.',

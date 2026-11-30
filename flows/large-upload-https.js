@@ -4,7 +4,7 @@ ForgeOps.addFlow({
   keys: 'exfil exfiltration upload data keluar rclone non-standard port',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'proses', label: 'Proses', placeholder: 'contoh.exe' },
     { id: 'domain', label: 'Domain tujuan', placeholder: 'contoh.com' }
   ],
@@ -23,11 +23,11 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | alter process = actor_process_image_name, process_path = actor_process_image_path,
-        domain = action_external_hostname, remote_port = action_remote_port
+        remote_domain = action_external_hostname, remote_port = action_remote_port
 | comp sum(action_total_upload) as total_upload,
        sum(action_total_download) as total_download,
        count() as conn_count
-       by process, process_path, domain, remote_port
+       by process, process_path, remote_domain, remote_port
 | alter upload_mb = divide(total_upload, 1048576)
 | sort desc total_upload`
         },
@@ -134,7 +134,7 @@ dataset = xdr_data
 dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
-| filter action_file_path ~= "\\.(zip|7z|rar|tar|gz)$"
+| filter action_file_path ~= "[.](zip|7z|rar|tar|gz)$"
 | fields _time, event_sub_type, action_file_path as file_path, action_file_size as file_size,
          actor_process_image_name as process, actor_effective_username as user
 | sort asc _time`
@@ -186,7 +186,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Kandidat exfil. Eskalasi sekarang.',
       lead: 'Jangan nunggu investigasi lengkap. Datanya mungkin masih terus keluar.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Eskalasi ke L2 langsung.',
         'Cek upload-nya masih jalan atau nggak: ulang query volume pake rentang 1 jam terakhir.',

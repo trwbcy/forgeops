@@ -4,7 +4,7 @@ ForgeOps.addFlow({
   keys: 'koneksi gagal scanning beacon firewall deny timeout system netbios smb',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'proses', label: 'Proses', placeholder: 'contoh.exe' },
     { id: 'remote_ip', label: 'IP tujuan', placeholder: '203.0.113.10' },
     { id: 'ip_host', label: 'IP host', placeholder: 'dari kolom local_ip' }
@@ -18,7 +18,7 @@ ForgeOps.addFlow({
       lead: 'Time frame ikutin activity time di alert. Liat process paling atas.',
       query: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | alter process = actor_process_image_name, process_path = actor_process_image_path
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count,
        count_distinct(action_remote_port) as port_count by process, process_path
@@ -33,7 +33,7 @@ dataset = xdr_data
         ['ip_count', 'Banyak IP beda dari satu process, catet buat langkah berikutnya.'],
         ['process = System', 'Kernel Windows (PID 4), signed. Jangan dicap mencurigakan, pilih cabang System.']
       ],
-      trap: '"Gagal berarti aman" itu salah. Beacon yang diblokir tetep berarti ada sesuatu di host.',
+      trap: '"Gagal berarti aman" itu salah. Beacon yang diblokir tetep berarti ada sesuatu di host. `contains` juga bisa nyangkut host lain: WS-01 ikut kena WS-010. Ketik hostname lengkap.',
       branches: [
         {
           label: 'Process-nya mencurigakan',
@@ -61,7 +61,7 @@ dataset = xdr_data
       lead: 'Port di atas 49152 udah diringkas jadi satu baris. Catet local_ip-nya.',
       query: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^system$"
 | alter local_ip = action_local_ip,
         local_port = if(action_local_port >= 49152, "49152+", to_string(action_local_port)),
@@ -116,9 +116,9 @@ dataset = xdr_data
 | filter event_type = ENUM.NETWORK and action_remote_ip = "{{ip_host}}"
 | filter action_remote_port in (445, 139, 135)
 | alter hostname = agent_hostname, process = actor_process_image_name,
-        process_path = actor_process_image_path, signer = actor_process_signature_vendor
+        process_path = actor_process_image_path, process_signer = actor_process_signature_vendor
 | comp count() as conn_count, min(_time) as first_seen, max(_time) as last_seen
-       by hostname, process, process_path, signer
+       by hostname, process, process_path, process_signer
 | sort desc conn_count`,
       why: {
         easy: 'Dari host ini cuma keliatan pintunya diketuk. Siapa yang ngetuk cuma keliatan dari rumah sebelah.',
@@ -156,7 +156,7 @@ dataset = xdr_data
       lead: 'Set time picker ke first_seen sampe last_seen. Jangan pake config timeframe, sering error.',
       query: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$"
+| filter agent_hostname contains "{{hostname}}"
     and event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | alter process = actor_process_image_name, child_process = action_process_image_name,
         child_process_path = action_process_image_path,
@@ -203,7 +203,7 @@ dataset = xdr_data
           label: 'Per domain',
           text: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter process = actor_process_image_name, remote_domain = action_external_hostname
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by process, remote_domain
@@ -213,7 +213,7 @@ dataset = xdr_data
           label: 'Per pemilik IP',
           text: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | iploc action_remote_ip loc_asn_org as asn_org, loc_country as country
 | alter process = actor_process_image_name
@@ -224,7 +224,7 @@ dataset = xdr_data
           label: 'Per port',
           text: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter remote_port = action_remote_port
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by remote_port
@@ -292,7 +292,7 @@ dataset = xdr_data
       lead: 'Liat selisih waktu antar percobaan ke satu IP itu.',
       query: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$" and action_remote_ip = "{{remote_ip}}"
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip,
          action_remote_port as remote_port
@@ -329,7 +329,7 @@ dataset = xdr_data
           label: 'Per pemilik IP',
           text: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | iploc action_remote_ip loc_asn_org as asn_org, loc_country as country
 | alter process = actor_process_image_name
@@ -340,7 +340,7 @@ dataset = xdr_data
           label: 'Per port',
           text: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i)^{{hostname}}$" and event_type = ENUM.NETWORK
+| filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter remote_port = action_remote_port
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count by remote_port
@@ -404,7 +404,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi, walaupun koneksinya gagal.',
       lead: 'Yang gagal koneksinya. Yang bikin koneksi masih ada di host.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Eskalasi ke L2, bawa nama process, path, tujuan, dan port.',
         'Cek host lain yang nyoba ke tujuan yang sama.',
@@ -444,7 +444,7 @@ dataset = xdr_data
     netbios: {
       title: 'Cuma NetBIOS, bukan scanning.',
       lead: 'System cuma ngurusin name resolution pas host masuk jaringan.',
-      verdict: 'Benign / No Impact',
+      verdict: 'False Positive, cuma NetBIOS',
       next: [
         'Tulis closure note: process System, cuma port 137/138, nggak ada 445/135/3389, host bersih.',
         'Kalo pengirimnya nggak ketemu di XDR, tulis apa adanya. Jangan ditebak.'
@@ -453,7 +453,7 @@ dataset = xdr_data
     'netbios-temuan': {
       title: 'Alert ini aman, tapi host-nya ada temuan lain.',
       lead: 'Pisahin urusannya biar closure note-nya nggak campur.',
-      verdict: 'Benign / No Impact (buat alert ini)',
+      verdict: 'False Positive buat alert ini, temuan lain dicatet terpisah',
       next: [
         'Tutup alert ini pake closure note NetBIOS.',
         'Temuan lainnya bikin MTH terpisah. Kalo remote access tool, lanjut pake flow Unauthorized Remote Access Tool.'
@@ -462,7 +462,7 @@ dataset = xdr_data
     'fp-admin': {
       title: 'Yang ngetuk tool admin IT.',
       lead: 'Trafiknya dari tool resmi, bukan lateral movement.',
-      verdict: 'Benign / No Impact',
+      verdict: 'False Positive, tool admin IT',
       next: [
         'Konfirmasi ke pemilik tool-nya kalo jadwalnya belom jelas.',
         'Tulis closure note yang nyebut host pengirim, tool, dan port-nya.'
@@ -471,7 +471,7 @@ dataset = xdr_data
     offline: {
       title: 'Trafiknya nggak sampe firewall.',
       lead: 'Cek dulu semua process di host gagal barengan atau nggak.',
-      verdict: 'False Positive kalo semua process gagal barengan',
+      verdict: 'False Positive, kalo semua process gagal barengan',
       next: [
         'Kalo semua process gagal di jam yang sama, host-nya lagi offline atau di luar jaringan. Tutup FP.',
         'Kalo cuma process ini yang gagal, balik ke langkah tujuan dan cek ulang.'

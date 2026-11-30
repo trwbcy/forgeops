@@ -6,7 +6,7 @@ ForgeOps.addFlow({
   hidden: true,
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'proses', label: 'Proses', placeholder: 'contoh.exe' }
   ],
 
@@ -116,7 +116,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ada tanda yang perlu dieskalasi.',
       lead: 'Triage umum cuma nyaring. Sisanya butuh orang yang lebih dalem.',
-      verdict: 'Eskalasi ke L2',
+      verdict: 'Belum ditutup, eskalasi ke L2',
       next: [
         'Bawa hostname, path, hash, parent, dan tujuan koneksinya.',
         'Catet alert ini ke backlog biar dibikinin flow sendiri.'

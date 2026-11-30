@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'dga domain generation algorithm acak random dns nxdomain c2',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'domain', label: 'Domain acak', placeholder: 'xk7qpz2mvb.com' },
     { id: 'domain_induk', label: 'Domain induk', placeholder: 'blob.core.windows.net' },
     { id: 'proses', label: 'Proses peminta', placeholder: 'contoh.exe' },
@@ -22,9 +22,10 @@ ForgeOps.addFlow({
 dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter action_external_hostname contains "{{domain}}"
-| fields _time, event_type, event_sub_type, actor_process_image_name as process,
-         actor_process_image_path as process_path, actor_process_signature_vendor as signer,
-         action_external_hostname as domain, action_remote_ip as remote_ip, action_remote_port as remote_port,
+| alter event = if(event_type = ENUM.NETWORK, "network", "other")
+| fields _time, event, actor_process_image_name as process,
+         actor_process_image_path as process_path, actor_process_signature_vendor as process_signer,
+         action_external_hostname as remote_domain, action_remote_ip as remote_ip, action_remote_port as remote_port,
          causality_actor_process_image_name as root_process, actor_effective_username as user
 | sort asc _time`,
       why: {
@@ -33,7 +34,7 @@ dataset = xdr_data
       },
       look: [
         ['process_path', 'Temp atau AppData? Curiga.'],
-        ['signer', 'Kosong berarti unsigned.'],
+        ['process_signer', 'Kosong berarti unsigned.'],
         ['process', '`notepad.exe` atau `rundll32.exe` yang minta domain nggak ada urusannya sama web.']
       ],
       trap: 'Nganggep browser pasti aman. Ekstensi jahat juga jalan di dalem browser.',
@@ -97,8 +98,8 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter action_external_hostname != null
-| alter domain = action_external_hostname
-| comp count() as conn_count, min(_time) as first_seen by domain
+| alter remote_domain = action_external_hostname
+| comp count() as conn_count, min(_time) as first_seen by remote_domain
 | sort asc first_seen`,
       look: [['first_seen', 'Puluhan domain acak beda-beda dalam beberapa menit: pola DGA.']],
       branches: [
@@ -124,9 +125,9 @@ dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{remote_ip}}"
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip,
-         action_remote_port as remote_port, action_external_hostname as domain
+         action_remote_port as remote_port, action_external_hostname as remote_domain
 | sort asc _time`,
-      trap: 'Butuh status NXDOMAIN? Nama field DNS bisa beda antar versi. Cek pake `| fields * | limit 5`, jangan nebak.',
+      trap: 'Butuh status NXDOMAIN? Nama field DNS bisa beda antar versi. Cek pake `| sort desc _time | fields * | limit 5`, jangan nebak. Nol baris belum tentu nggak terjadi: agent nggak nyatet semua koneksi DNS/UDP.',
       branches: [
         {
           label: 'Ada koneksi',
@@ -167,7 +168,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi ke L2.',
       lead: 'Severity Medium bukan alasan buat santai.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Kalo ada koneksi berhasil ke domain DGA, isolate endpoint masuk akal. Catet alasannya di tiket.',
         'Block domain dan IP yang ke-resolve. Buat DGA ini nggak cukup, besok namanya lain. Hentiin process peminta-nya.',

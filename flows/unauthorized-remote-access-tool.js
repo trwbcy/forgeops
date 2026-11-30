@@ -5,11 +5,12 @@ ForgeOps.addFlow({
   keys: 'anydesk rustdesk teamviewer ultraviewer rat remote',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'tool', label: 'Nama tool', value: 'anydesk' },
     { id: 'ip', label: 'IP host', placeholder: 'IP pas eksekusi' },
     { id: 'mulai', label: 'Mulai', placeholder: '2026-01-31 00:00:00' },
-    { id: 'selesai', label: 'Selesai', placeholder: '2026-01-31 23:59:59' }
+    { id: 'selesai', label: 'Selesai', placeholder: '2026-01-31 23:59:59' },
+    { id: 'logsource', label: 'Tipe log source firewall', placeholder: 'nama tipe di QRadar' }
   ],
 
   start: 'siapa',
@@ -20,7 +21,7 @@ ForgeOps.addFlow({
       lead: 'Pake rentang 30 hari. Liat path, parent, sama command line-nya.',
       query: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i){{hostname}}"
+| filter agent_hostname contains "{{hostname}}"
     and event_type = ENUM.PROCESS
     and (action_process_image_name ~= "(?i)(anydesk|rustdesk|teamviewer|ultraviewer)"
          or action_process_signature_vendor ~= "(?i)(anydesk|philandro|rustdesk|teamviewer)")
@@ -33,7 +34,7 @@ dataset = xdr_data
 | sort asc _time`,
       why: {
         easy: 'Tool remote tuh aplikasi sah, jadi "malware atau bukan" nggak ngejawab apa-apa. Yang ditanya: siapa yang masang, dan lewat jalur resmi atau nggak.',
-        tech: 'Filter vendor ditambahin jaga-jaga kalo exe-nya di-rename. Hostname pake `~= "(?i)..."` soalnya `=` di XQL exact match dan case-sensitive.'
+        tech: 'Filter vendor ditambahin jaga-jaga kalo exe-nya di-rename. Hostname pake `contains`, soalnya `=` di XQL harus sama persis.'
       },
       look: [
         ['child_process_path', 'Program Files berarti installed. Folder user atau drive lain berarti portable.'],
@@ -41,7 +42,7 @@ dataset = xdr_data
         ['child_cmdline', 'Ada `--install` atau `--service`? Tanda dipasang sebagai service.'],
         ['_time', 'Catat semua waktu eksekusi, kepake di langkah sesi remote.']
       ],
-      trap: 'Kalo alert-nya Detected (Scanned), file ketemu lewat scan, bukan pas dijalanin. Bisa aja udah lama ada di situ.',
+      trap: 'Kalo alert-nya Detected (Scanned), file ketemu lewat scan, bukan pas dijalanin. Bisa aja udah lama ada di situ. `contains` juga bisa nyangkut host lain: WS-01 ikut kena WS-010. Ketik hostname lengkap.',
       branches: [
         {
           label: 'Installed resmi, emang aplikasi standar IT',
@@ -114,12 +115,12 @@ dataset = xdr_data
           label: 'Koneksi di Cortex',
           text: `
 dataset = xdr_data
-| filter agent_hostname ~= "(?i){{hostname}}"
+| filter agent_hostname contains "{{hostname}}"
     and event_type = ENUM.NETWORK
     and (actor_process_image_name ~= "(?i)(anydesk|rustdesk|teamviewer)"
          or action_remote_port in (6568, 7070, 5938, 21115, 21116, 21117, 21118, 21119))
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip,
-         action_remote_port as remote_port, dst_action_external_hostname as remote_domain
+         action_remote_port as remote_port, action_external_hostname as remote_domain
 | sort asc _time`
         },
         {
@@ -145,7 +146,7 @@ SELECT destinationip, destinationport,
        MIN(starttime) AS pertama, MAX(starttime) AS terakhir
 FROM events
 WHERE sourceip = '{{ip}}'
-  AND LOGSOURCETYPENAME(devicetype) ILIKE '%fortigate%'
+  AND LOGSOURCETYPENAME(devicetype) ILIKE '%{{logsource}}%'
   AND NOT INCIDR('10.0.0.0/8', destinationip)
   AND NOT INCIDR('192.168.0.0/16', destinationip)
 GROUP BY destinationip, destinationport, logsourceid
@@ -164,7 +165,7 @@ START '{{mulai}}' STOP '{{selesai}}'`
         ['Sesi remote', 'Sesi panjang (lebih dari 300 detik), byte gede, cuma muncul pas tool jalan.'],
         ['Bukan sesi', 'Polling pendek berulang yang tetep ada di luar jam eksekusi, atau DNS doang.']
       ],
-      trap: 'Sebelum nyimpulin "nggak ada sesi": pastiin IP host pas eksekusi sama kayak yang lo pake (DHCP bisa ganti), host nggak lagi di jaringan luar, dan IP-nya emang kecatat di log firewall.',
+      trap: 'Sebelum nyimpulin "nggak ada sesi": pastiin IP host pas eksekusi sama kayak yang lo pake (DHCP bisa ganti), host nggak lagi di jaringan luar, dan IP-nya emang kecatat di log firewall. Agent juga nggak nyatet semua koneksi.',
       branches: [
         {
           label: 'Ada sesi ke IP nggak dikenal atau di luar jam kerja',
@@ -232,7 +233,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini bukan sekadar policy. Eskalasi.',
       lead: 'Ada tanda tool-nya dipasang atau dipake pihak lain.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Eskalasi ke L2 sekarang, bawa hasil query lo.',
         'Pertimbangin isolate endpoint.',

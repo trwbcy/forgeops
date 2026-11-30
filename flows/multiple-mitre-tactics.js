@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'multiple mitre tactics abnormal increase network related agregasi causality cgo build server pipeline ci cd azure devops',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'cgo', label: 'Causality Group Owner', placeholder: 'AgentService.exe' },
     { id: 'proses', label: 'Proses penyebab', placeholder: 'contoh.exe' },
     { id: 'remote_ip', label: 'IP tujuan', placeholder: '203.0.113.10' }
@@ -44,14 +44,14 @@ ForgeOps.addFlow({
       lead: 'Ambil dari panel Causality Group Owner Details: nama, path, command line, signature.',
       query: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}"
+| filter agent_hostname contains "{{hostname}}"
 | filter causality_actor_process_image_name = "{{cgo}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | alter process = actor_process_image_name, child_process = action_process_image_name
 | comp count() as exec_count by process, child_process
 | sort desc exec_count`,
       look: [['process ke child_process', 'Peta pohon chain-nya dalam satu layar.']],
-      trap: 'Nutup gara-gara nama host-nya ada "dev". Nama host bukan bukti fungsi.',
+      trap: 'Nutup gara-gara nama host-nya ada "dev". Nama host bukan bukti fungsi. `contains` juga bisa nyangkut host lain: WS-01 ikut kena WS-010. Ketik hostname lengkap.',
       branches: [
         {
           label: 'Nggak dikenal, atau unsigned',
@@ -71,7 +71,7 @@ dataset = xdr_data
       lead: 'Penyaring tercepat: cari yang nggak signed Microsoft. Time frame sesuai Activity time.',
       query: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}"
+| filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_signature_vendor != "Microsoft Corporation"
 | fields _time, action_process_image_name as child_process, action_process_image_path as child_process_path,
@@ -102,7 +102,7 @@ dataset = xdr_data
       lead: 'Baca ujung perintahnya: script apa yang akhirnya dijalanin.',
       query: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}"
+| filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "powershell.exe"
 | fields _time, actor_process_image_name as process, action_process_image_command_line as child_cmdline
@@ -133,10 +133,10 @@ dataset = xdr_data
       lead: 'Petain jam koneksi ke jam mulai dan selesai tiap task.',
       query: `
 dataset = xdr_data
-| filter agent_hostname = "{{hostname}}"
+| filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip, action_remote_port as remote_port,
-         action_external_hostname as domain
+         action_external_hostname as remote_domain
 | sort asc _time`,
       why: 'Urutan wajar: checkout, restore, build, package, upload, deploy. Koneksi keluar wajar di restore, upload, dan deploy. Di build perlu ditanya.',
       look: [['_time', 'Di jam yang sama tiap hari: terjadwal. Dini hari di hari libur dan bukan terjadwal: konfirmasi.']],
@@ -201,7 +201,7 @@ dataset = xdr_data
 | filter actor_process_image_name = "{{proses}}"
 | filter action_remote_ip = "{{remote_ip}}"
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip, action_remote_port as remote_port,
-         action_external_hostname as domain
+         action_external_hostname as remote_domain
 | sort asc _time`,
       why: 'Jeda yang rapi, misal tepat tiap 60 detik sepanjang malam, lebih curiga dari koneksi yang rame pas user aktif dan sepi pas user pulang.',
       branches: [
@@ -249,7 +249,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi ke L2.',
       lead: 'Ada bagian rantai atau pola koneksi yang nggak punya penjelasan.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Bawa CGO dan path-nya, process yang nebeng, command line PowerShell, dan peta koneksi ke window task.',
         'Buat Abnormal increase, bawa daftar alert yang dibungkus, process, tujuan, dan port.'

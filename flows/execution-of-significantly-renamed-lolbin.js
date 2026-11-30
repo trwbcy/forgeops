@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'rename originalfilename masquerading lolbin powershell nama beda penyamaran',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'nama_disk', label: 'Nama di disk', placeholder: 'engine.exe' },
     { id: 'binary_asli', label: 'OriginalFileName', placeholder: 'powershell.exe' }
   ],
@@ -178,7 +178,7 @@ dataset = xdr_data
     'eskalasi-file': {
       title: 'Filenya dimodifikasi atau tiruan. Eskalasi.',
       lead: 'Ini jauh lebih serius dari alert-nya sendiri.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Kalo process-nya masih jalan, isolate dulu, lapor belakangan.',
         'Eskalasi ke L2 tanpa penutupan. Bawa nama di disk, OriginalFileName, kedua hash, dan path.'
@@ -196,7 +196,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Konteksnya curiga. Eskalasi.',
       lead: 'Binary-nya utuh, tapi lokasi atau pemanggilnya nggak wajar.',
-      verdict: 'Eskalasi ke L2',
+      verdict: 'Belum ditutup, eskalasi ke L2',
       next: ['Bawa path, parent, command line, dan user ke L2.', 'Cek pola yang sama di host lain.']
     },
     known: {

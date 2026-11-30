@@ -4,7 +4,7 @@ ForgeOps.addFlow({
   keys: 'parent child process jahat office shell webshell wmi penyamaran',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'proses', label: 'Proses (child)', placeholder: 'contoh.exe' }
   ],
 
@@ -137,11 +137,12 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter event_type = ENUM.PROCESS or event_type = ENUM.FILE or event_type = ENUM.NETWORK
-| fields _time, event_type, event_sub_type, action_process_image_name as child_process,
-         action_file_path as file_path, action_external_hostname as domain,
+| alter event = if(event_type = ENUM.PROCESS, "process", if(event_type = ENUM.FILE, "file", if(event_type = ENUM.NETWORK, "network", "other")))
+| fields _time, event, action_process_image_name as child_process,
+         action_file_path as file_path, action_external_hostname as remote_domain,
          action_remote_ip as remote_ip, action_remote_port as remote_port
 | sort asc _time`,
-      trap: 'Diblokir bukan berarti selesai. Child-nya nggak jalan, tapi parent-nya udah. Tetep cari kenapa dia nyoba.',
+      trap: 'Diblokir bukan berarti selesai. Child-nya nggak jalan, tapi parent-nya udah. Tetep cari kenapa dia nyoba. Nol baris belum tentu nggak terjadi: agent nggak nyatet semua koneksi DNS/UDP.',
       branches: [
         {
           label: 'Ada yang janggal',
@@ -190,7 +191,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi.',
       lead: 'Rantai process-nya nggak bisa dijelasin sebagai aktivitas normal.',
-      verdict: 'True Positive, eskalasi',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Kalo process-nya sempet jalan dan ngelakuin sesuatu, isolate endpoint masuk akal. Catet alasannya di tiket.',
         'Block hash child-nya, kecuali itu binary resmi Windows.',

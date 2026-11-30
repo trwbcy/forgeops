@@ -42,7 +42,7 @@ dataset = xdr_data
 | comp count() as exec_count by hostname, child_process_path, child_sign_status
 | sort desc exec_count`,
       look: [
-        ['Kosong', 'File nggak pernah dieksekusi.'],
+        ['Kosong', 'File nggak pernah dieksekusi, asal host-nya emang ngirim telemetry process.'],
         ['Lebih dari satu host', 'Penyebaran. Block di seluruh tenant dulu.']
       ],
       branches: [
@@ -66,7 +66,8 @@ dataset = xdr_data
 dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}" or action_local_ip = "{{ioc}}"
-| fields _time, agent_hostname as hostname, actor_process_image_name as process,
+| alter direction = if(event_sub_type = ENUM.NETWORK_STREAM_ACCEPT, "inbound", if(event_sub_type = ENUM.NETWORK_STREAM_CONNECT, "outbound", "other"))
+| fields _time, direction, agent_hostname as hostname, actor_process_image_name as process,
          action_local_ip as local_ip, action_local_port as local_port,
          action_remote_ip as remote_ip, action_remote_port as remote_port
 | sort asc _time`,
@@ -130,15 +131,15 @@ dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}"
 | alter hostname = agent_hostname, process = actor_process_image_name,
-        remote_port = action_remote_port, domain = action_external_hostname
-| comp count() as conn_count by hostname, process, remote_port, domain
+        remote_port = action_remote_port, remote_domain = action_external_hostname
+| comp count() as conn_count by hostname, process, remote_port, remote_domain
 | sort desc conn_count`,
       look: [
         ['Tanda tembus', 'Login sukses, HTTP 200, atau process baru di host target.'],
         ['Jumlah alert', 'Puluhan sampe ratusan berarti aktivitas berkelanjutan, bukan noise.'],
         ['Blok /24 yang sama', 'Dua IP satu /24 hampir pasti infrastruktur yang sama.']
       ],
-      trap: 'Dua IP yang cuma sama oktet pertamanya belom tentu berhubungan. Yang boleh jadi dasar: /24, ASN, domain, atau hash yang sama.',
+      trap: 'Dua IP yang cuma sama oktet pertamanya belom tentu berhubungan. Yang boleh jadi dasar: /24, ASN, domain, atau hash yang sama. Nol baris belum tentu nggak terjadi: agent nggak nyatet semua koneksi DNS/UDP.',
       branches: [
         {
           label: 'Ada tanda tembus',
@@ -173,6 +174,7 @@ dataset = xdr_data
 dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}"
+| sort desc _time
 | fields *
 | limit 20`
         }
@@ -244,7 +246,7 @@ dataset = xdr_data
     kambuh: {
       title: 'Indikatornya kambuh. Jangan ditutup.',
       lead: 'Kambuh itu temuan, bukan rutinitas.',
-      verdict: 'Jangan ditutup sebagai Known Issue',
+      verdict: 'True Positive, indikator kambuh (bukan Known Issue)',
       next: [
         'Tentuin penyebabnya: blokir nggak merata, percobaan yang ketahan, atau ada jalur lain.',
         'Eskalasi bawa angka: berapa alert, sejak kapan, blokirnya efektif atau nggak.'

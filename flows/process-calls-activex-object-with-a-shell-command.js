@@ -4,7 +4,7 @@ ForgeOps.addFlow({
   keys: 'activex com wscript.shell shell.application vbscript jscript hta macro lampiran phishing logon script netlogon',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'nama_script', label: 'Nama script', placeholder: 'script.vbs' }
   ],
 
@@ -86,7 +86,7 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path contains "{{nama_script}}"
-| fields _time, event_sub_type, actor_process_image_name as process, action_file_path as file_path,
+| fields _time, actor_process_image_name as process, action_file_path as file_path,
          actor_effective_username as user
 | sort asc _time`,
       look: [
@@ -203,7 +203,7 @@ dataset = xdr_data
     eskalasi: {
       title: 'Ini perlu dieskalasi ke L2.',
       lead: 'Asal script, induk, atau isi perintahnya nunjukin pola serangan.',
-      verdict: 'Eskalasi, kandidat True Positive',
+      verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Bawa induk, path dan nama script, shell command, dan user.',
         'Cek apa yang kejadian abis command jalan: file di-download, process baru, koneksi keluar.',

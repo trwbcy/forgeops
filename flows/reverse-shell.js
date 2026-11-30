@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'reverse shell bind shell tcp stream webshell netcat nc socat dev/tcp tcpclient',
 
   inputs: [
-    { id: 'hostname', label: 'Hostname', placeholder: 'WS-CONTOH-01' },
+    { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'remote_ip', label: 'IP tujuan', placeholder: '203.0.113.10' }
   ],
 
@@ -127,8 +127,9 @@ dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter actor_process_image_name in ("cmd.exe", "powershell.exe", "pwsh.exe", "bash", "sh", "zsh", "dash")
-| fields _time, event_sub_type, actor_process_image_name as process, actor_process_command_line as process_cmdline,
-         action_remote_ip as remote_ip, action_remote_port as remote_port, action_external_hostname as domain,
+| alter direction = if(event_sub_type = ENUM.NETWORK_STREAM_ACCEPT, "inbound", if(event_sub_type = ENUM.NETWORK_STREAM_CONNECT, "outbound", "other"))
+| fields _time, direction, actor_process_image_name as process, actor_process_command_line as process_cmdline,
+         action_remote_ip as remote_ip, action_remote_port as remote_port, action_external_hostname as remote_domain,
          causality_actor_process_image_name as root_process, actor_effective_username as user
 | sort asc _time`
         },
@@ -144,7 +145,7 @@ dataset = xdr_data
         }
       ],
       look: [
-        ['domain kosong', 'IP mentah dari shell jauh lebih curiga.'],
+        ['remote_domain kosong', 'IP mentah dari shell jauh lebih curiga.'],
         ['4444, 9001, 1337', 'Port aneh. Tapi 443 dan 80 juga sering dipake biar nyamar.'],
         ['hostname', 'Cuma host ini: tanda kuat. Script monitoring biasanya jalan di banyak host.']
       ],
