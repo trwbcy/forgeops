@@ -228,10 +228,10 @@ START '{{mulai}}' STOP '{{selesai}}'`
         ['RustDesk', 'Port 21115 sampai 21119.'],
         ['TeamViewer', 'Port 5938. Bisa fallback ke 443 dan 80.'],
         ['Sesi remote', 'Sesi panjang (lebih dari 300 detik), byte gede, cuma muncul pas tool jalan.'],
-        ['Sesi harian', 'Muncul di jam kerja beberapa hari berturut-turut berarti beneran dipake.'],
-        ['Bukan sesi', 'Polling pendek berulang yang tetep ada di luar jam eksekusi, atau DNS doang.']
+        ['Sesi harian', 'Beberapa hari di jam kerja, berarti beneran dipake.'],
+        ['Bukan sesi', 'Polling pendek di luar jam eksekusi, atau DNS doang.']
       ],
-      trap: 'Sebelum nyimpulin "nggak ada sesi": pastiin IP host pas eksekusi sama kayak yang lo pake (DHCP bisa ganti), host nggak lagi di jaringan luar, dan IP-nya emang kecatat di log firewall. Agent juga nggak nyatet semua koneksi. Jam di hasil itu jam device, sedangkan Mulai dan Selesai nyaring jam QRadar yang bisa telat belasan menit. Jam device kosong atau ngaco? Ganti `devicetime` ke `starttime`.',
+      trap: 'Sebelum nyimpulin "nggak ada sesi": pastiin IP host pas eksekusi sama kayak yang lo pake (DHCP bisa ganti), host nggak lagi di jaringan luar, dan IP-nya emang kecatat di log firewall. Agent juga nggak nyatet semua koneksi. Mulai dan Selesai nyaring jam QRadar, yang bisa telat belasan menit dari jam device. Jam device kosong atau ngaco? Ganti `devicetime` ke `starttime`.',
       branches: [
         {
           label: 'Ada sesi ke IP nggak dikenal atau di luar jam kerja',

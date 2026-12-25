@@ -1,7 +1,7 @@
 ForgeOps.addFlow({
   id: 'ioc-xdr-ioc',
   title: 'IOC (XDR IOC)',
-  keys: 'indicator indikator hash ip domain url threat intel kambuh blocklist administrative hash exception pua',
+  keys: 'indicator indikator hash ip domain url threat intel kambuh blocklist pua',
 
   inputs: [
     { id: 'ioc', label: 'IP IOC', placeholder: '203.0.113.10' },
@@ -257,7 +257,7 @@ config case_sensitive = false timeframe = 90d
       verdict: 'True Positive, policy violation',
       next: [
         'Remote access tool: lanjut ke flow Unauthorized Remote Access Tool, cek sempet dipake remote atau nggak.',
-        'Selain itu: cek child process dan koneksinya, terus catet cuma di-download, ke-install, atau dipake.',
+        'Selain itu: lanjut ke flow Administrative Hash Exception, pilih cabang PUA.',
         'Tiket helpdesk buat uninstall atau hapus file.'
       ]
     },
