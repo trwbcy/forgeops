@@ -87,6 +87,63 @@ dataset = xdr_data
           note: 'Misal jalan di server tanpa pemilik yang jelas.',
           finding: 'Tidak ada pihak yang mengakui menjalankan tool tersebut.',
           end: 'eskalasi'
+        },
+        {
+          label: 'Kosong, file-nya cuma ada di disk',
+          note: 'Misal arsip keygen di Downloads.',
+          finding: 'Tidak ditemukan eksekusi tool dalam 30 hari terakhir.',
+          next: 'disk'
+        }
+      ]
+    },
+
+    disk: {
+      title: 'File-nya di mana, dan host lain punya juga?',
+      lead: 'Isi nama file pake potongan yang khas, misal nama arsip atau foldernya.',
+      queries: [
+        {
+          label: 'Di host ini',
+          text: `
+dataset = xdr_data
+| filter agent_hostname contains "{{hostname}}"
+| filter event_type = ENUM.FILE and action_file_path contains "{{nama_file}}"
+| alter process = actor_process_image_name, file_path = action_file_path,
+        file_sha256 = action_file_sha256, user = actor_effective_username
+| comp count() as event_count, min(_time) as first_seen, max(_time) as last_seen
+       by process, file_path, file_sha256, user
+| sort asc first_seen`
+        },
+        {
+          label: 'Di host lain',
+          text: `
+dataset = xdr_data
+| filter event_type = ENUM.FILE and action_file_path contains "{{nama_file}}"
+| alter hostname = agent_hostname, file_path = action_file_path
+| comp min(_time) as first_seen, max(_time) as last_seen by hostname, file_path
+| sort asc first_seen`
+        }
+      ],
+      look: [
+        ['process', 'Agent scan atau backup yang nyentuh file cuma bukti file-nya ada, bukan user yang buka.'],
+        ['file_path di drive lain', 'Folder Users di luar drive C bisa sisa backup atau Windows lama.'],
+        ['file_sha256 kosong', 'Isinya belom bisa dicek. Tulis apa adanya.']
+      ],
+      trap: 'Nulis siapa yang download padahal nggak kecatat. Pemilik folder belum tentu yang naro file-nya.',
+      branches: [
+        {
+          label: 'Crack, keygen, activator, atau tool nggak diizinin',
+          finding: 'File ditemukan tersimpan di disk dan termasuk software yang tidak diizinkan.',
+          end: 'policy-disk'
+        },
+        {
+          label: 'Punya tim IT atau security',
+          finding: 'File diakui milik tim IT atau security.',
+          next: 'izin'
+        },
+        {
+          label: 'Nggak jelas punya siapa, ada di server atau banyak host',
+          finding: 'Pemilik file tidak diketahui dan file ditemukan di server atau beberapa host.',
+          end: 'eskalasi'
         }
       ]
     },
@@ -238,6 +295,16 @@ dataset = xdr_data
         'Konfirmasi ke atasan user-nya.',
         'Bikin tiket helpdesk buat remove, pake wording yang nggak nuduh.',
         'Kalo atasan nyetujuin dan ada izin tertulis, bisa jadi False Positive.'
+      ]
+    },
+    'policy-disk': {
+      title: 'File-nya ada, tapi nggak ada tanda pernah jalan.',
+      lead: 'Pelanggaran kebijakan, dampaknya masih potensi.',
+      verdict: 'True Positive, policy violation',
+      next: [
+        'Severity condong Low.',
+        'Tiket helpdesk buat hapus folder-nya, lanjut full scan. Pake wording yang nggak nuduh.',
+        'Tulis batasannya: rentang yang dicek, dan hash kalo emang nggak kecatat.'
       ]
     },
     fp: {

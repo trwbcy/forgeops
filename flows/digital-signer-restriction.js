@@ -206,9 +206,14 @@ dataset = xdr_data
     },
     'blok-benar': {
       title: 'Blokirnya udah bener.',
-      lead: 'Aman dari sisi malware. Catet sebagai temuan kebijakan kalo user sengaja masang software yang dilarang.',
-      verdict: 'False Positive',
-      next: ['Kasih tau user alternatif yang diizinin.', 'Tulis closure note yang nyebut signer, status sertifikat, dan alasan blokirnya.']
+      lead: 'Aman dari sisi malware, tapi software-nya nggak dibutuhin dan nggak diizinin.',
+      verdict: 'True Positive, policy violation',
+      next: [
+        'Kasih tau user alternatif yang diizinin.',
+        'Masih ke-install? Tiket helpdesk buat remove.',
+        'Kalo asalnya deployment resmi, kabarin tim yang nge-deploy, bukan user-nya.',
+        'Tulis closure note yang nyebut signer, status sertifikat, dan alasan blokirnya.'
+      ]
     },
     known: {
       title: 'Udah dikenal. Sebut baris register-nya.',

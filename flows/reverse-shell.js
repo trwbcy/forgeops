@@ -198,7 +198,7 @@ dataset = xdr_data
       verdict: 'True Positive',
       next: [
         'Isolate endpoint. Catet alasannya di tiket.',
-        'Block IP dan domain tujuan di Cortex, lanjutin ke tim firewall buat perimeter.',
+        'Block IP tujuan lewat responder, domain lewat tim firewall. Dari Cortex XDR yang bisa di-block cuma hash.',
         'Catet semua perintah yang dijalanin lewat shell-nya. Dari situ ketauan apa yang udah diliat penyerang.',
         'Kalo parent-nya web server, catet aplikasi web-nya. L2 perlu tau jalur masuknya.'
       ]

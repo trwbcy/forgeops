@@ -251,8 +251,12 @@ dataset = xdr_data
       pup: {
         title: 'PUP atau software yang nggak diinginkan.',
         lead: 'Bukan serangan, tapi tetep perlu dibersihin.',
-        verdict: 'False Positive, atau Known Issue kalo udah tercatat',
-        next: ['Konfirmasi ke user.', 'Laporin ke IT buat di-uninstall.']
+        verdict: 'True Positive, policy violation',
+        next: [
+          'Konfirmasi ke user.',
+          'Tiket helpdesk buat uninstall. Pake wording yang nggak nuduh.',
+          'Ternyata dibutuhin dan diizinin? Baru boleh False Positive, terus daftarin ke register.'
+        ]
       },
       eskalasi: {
         title: 'Belom bisa dijelasin. Eskalasi.',

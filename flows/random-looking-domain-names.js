@@ -1,8 +1,8 @@
 ForgeOps.addFlow({
   id: 'random-looking-domain-names',
   title: 'Random-Looking Domain Names',
-  sub: 'Domain acak, kemungkinan DGA',
-  keys: 'dga domain generation algorithm acak random dns nxdomain c2',
+  sub: 'Domain acak, kemungkinan DGA. Kepake juga buat Subdomain Fuzzing',
+  keys: 'dga domain generation algorithm acak random dns nxdomain c2 subdomain fuzzing judi streaming mirror cdn halaman blokir',
 
   inputs: [
     { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
@@ -101,10 +101,13 @@ dataset = xdr_data
 | alter remote_domain = action_external_hostname
 | comp count() as conn_count, min(_time) as first_seen by remote_domain
 | sort asc first_seen`,
-      look: [['first_seen', 'Puluhan domain acak beda-beda dalam beberapa menit: pola DGA.']],
+      look: [
+        ['first_seen', 'Puluhan domain acak beda-beda dalam beberapa menit: pola DGA, atau browser yang buka situs penuh link.'],
+        ['process', 'Browser atau bukan? Itu yang nentuin cabangnya.']
+      ],
       branches: [
         {
-          label: 'Puluhan domain acak, banyak yang gagal resolve',
+          label: 'Puluhan domain acak, process-nya bukan browser',
           finding: 'Process {{proses}} meminta banyak domain acak berbeda dalam waktu singkat, konsisten dengan pola DGA.',
           end: 'eskalasi'
         },
@@ -112,6 +115,77 @@ dataset = xdr_data
           label: 'Cuma satu',
           finding: 'Process {{proses}} hanya meminta satu domain acak.',
           next: 'koneksi'
+        },
+        {
+          label: 'Puluhan domain acak, process-nya browser',
+          note: 'Bisa mirror situs judi atau CDN streaming, bukan DGA.',
+          finding: 'Browser {{proses}} meminta banyak domain acak berbeda dalam waktu singkat.',
+          next: 'browser'
+        }
+      ]
+    },
+
+    browser: {
+      title: 'Situsnya kebuka, atau ketahan?',
+      lead: 'Set time picker 30 menit sebelum sampe sesudah alert. Liat situs lain yang dibuka di menit yang sama.',
+      queries: [
+        {
+          label: 'Domain di jam yang sama',
+          text: `
+dataset = xdr_data
+| filter agent_hostname contains "{{hostname}}"
+| filter event_type = ENUM.NETWORK
+| filter actor_process_image_name = "{{proses}}"
+| alter remote_domain = action_external_hostname, dns_query = dns_query_name,
+        remote_ip = action_remote_ip, remote_port = action_remote_port
+| comp count() as conn_count, min(_time) as first_seen, max(_time) as last_seen
+       by remote_domain, dns_query, remote_ip, remote_port
+| sort asc first_seen`
+        },
+        {
+          label: 'File dan process baru',
+          text: `
+dataset = xdr_data
+| filter agent_hostname contains "{{hostname}}"
+| filter (event_type = ENUM.FILE and action_file_name ~= "[.](exe|msi|zip|rar|7z|iso|js|vbs|bat|cmd|lnk|hta|ps1)$"
+          and action_file_path ~= "(Downloads|Temp|Desktop)")
+      or (event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
+          and action_process_image_path ~= "(Downloads|AppData|Temp)")
+| alter process = actor_process_image_name, file_path = action_file_path,
+        child_process_path = action_process_image_path, child_signer = action_process_signature_vendor
+| comp count() as event_count, min(_time) as first_seen by process, file_path, child_process_path, child_signer
+| sort asc first_seen`
+        }
+      ],
+      look: [
+        ['Halaman blokir', '`internetpositif.id` atau `208.91.112.55` (FortiGuard).'],
+        ['Nama sama, buntutnya acak', 'Biasanya mirror situs judi.'],
+        ['Satu induk, subdomain acak', 'CDN video, bisa mancing Subdomain Fuzzing.'],
+        ['Muncul barengan dalam 1 detik', 'Browser ngambil banyak link sekaligus.']
+      ],
+      trap: 'Nulis "user buka situs judi" cuma dari DNS. Browser juga bisa manggil domain dari link di halaman lain. Tulis yang keliatan di log aja.',
+      branches: [
+        {
+          label: 'Ketahan halaman blokir, nggak ada koneksi lanjutan',
+          note: 'Termasuk NXDOMAIN dan SERVFAIL semua.',
+          finding: 'Permintaan domain tertahan halaman blokir atau gagal di-resolve, tanpa koneksi lanjutan ke domain tersebut.',
+          end: 'ketahan'
+        },
+        {
+          label: 'Kebuka, dan situsnya dilarang',
+          note: 'Judi atau streaming ilegal, tanpa file mencurigakan.',
+          finding: 'Domain berasal dari situs yang tidak diizinkan dan diakses melalui browser. Tidak ditemukan file mencurigakan yang diunduh atau dijalankan pada data XDR.',
+          end: 'policy'
+        },
+        {
+          label: 'Ada file mencurigakan atau process baru',
+          finding: 'Ditemukan file mencurigakan yang diunduh atau process baru pada rentang waktu akses.',
+          end: 'eskalasi'
+        },
+        {
+          label: 'Situsnya wajar',
+          finding: 'Situs yang diakses wajar dan tidak ditemukan file mencurigakan.',
+          next: 'reputasi'
         }
       ]
     },
@@ -171,8 +245,27 @@ dataset = xdr_data
       verdict: 'Belum ditutup, kandidat True Positive',
       next: [
         'Kalo ada koneksi berhasil ke domain DGA, isolate endpoint masuk akal. Catet alasannya di tiket.',
-        'Block domain dan IP yang ke-resolve. Buat DGA ini nggak cukup, besok namanya lain. Hentiin process peminta-nya.',
+        'Block IP lewat responder, domain lewat tim firewall. Buat DGA ini nggak cukup, besok namanya lain. Hentiin process peminta-nya.',
         'Triage hash process peminta, terus cari host lain yang jalanin hash yang sama.'
+      ]
+    },
+    ketahan: {
+      title: 'Bukan pola DGA, dan aksesnya ketahan.',
+      lead: 'Yang minta browser, dan nggak ada yang beneran kebuka.',
+      verdict: 'Belum ditutup, konfirmasi verdict ke L2',
+      next: [
+        'Bawa ke L2: jumlah domain, process peminta, hasil resolve, dan nggak ada koneksi lanjutan.',
+        'Jangan nyimpulin niat user. DNS doang nggak ngebuktiin situsnya sengaja dibuka.'
+      ]
+    },
+    policy: {
+      title: 'Bukan DGA atau fuzzing, tapi situsnya dilarang.',
+      lead: 'Nama alert-nya meleset, aktivitas di baliknya tetep pelanggaran.',
+      verdict: 'True Positive, policy violation',
+      next: [
+        'Closure note: situs yang dibuka, browser-nya, kenapa alert-nya nyala, dan nggak ada file mencurigakan.',
+        'Ajuin domainnya di-block ke tim firewall. Dari Cortex XDR yang bisa di-block cuma hash.',
+        'Nggak perlu tiket helpdesk kalo nggak ada aplikasi yang harus di-uninstall.'
       ]
     },
     fp: {

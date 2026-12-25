@@ -1,7 +1,7 @@
 ForgeOps.addFlow({
   id: 'ioc-xdr-ioc',
   title: 'IOC (XDR IOC)',
-  keys: 'indicator indikator hash ip domain url threat intel kambuh',
+  keys: 'indicator indikator hash ip domain url threat intel kambuh blocklist administrative hash exception pua',
 
   inputs: [
     { id: 'ioc', label: 'IP IOC', placeholder: '203.0.113.10' },
@@ -16,6 +16,7 @@ ForgeOps.addFlow({
       lead: 'Langkah ini nggak pake query. Indikatornya nongol di judul alert.',
       manual: [
         'Hash berarti file yang persis sama ada di endpoint. Yang pertama dicek: filenya sempet jalan atau nggak.',
+        'Hash dari blocklist admin bisa jadi cuma PUA. Cek nama produk sama signer-nya di VirusTotal dulu.',
         'IP, domain, atau URL berarti ada koneksi yang nyangkut alamat itu. Yang pertama dicek: arahnya masuk atau keluar.'
       ],
       why: {
@@ -26,7 +27,13 @@ ForgeOps.addFlow({
       ask: 'Jenis indikatornya?',
       branches: [
         { label: 'Hash file', finding: 'Indikator berupa hash file.', next: 'hash' },
-        { label: 'IP, domain, atau URL', finding: 'Indikator berupa alamat jaringan ({{ioc}}).', next: 'arah' }
+        { label: 'IP, domain, atau URL', finding: 'Indikator berupa alamat jaringan ({{ioc}}).', next: 'arah' },
+        {
+          label: 'Hash PUA atau remote access tool',
+          note: 'Signed publisher asli, misal AnyDesk atau torrent client.',
+          finding: 'Indikator berupa hash aplikasi yang masuk blocklist sebagai PUA, bukan malware.',
+          end: 'pua'
+        }
       ]
     },
 
@@ -233,8 +240,18 @@ dataset = xdr_data
       verdict: 'True Positive, eskalasi',
       next: [
         'Isolate endpoint duluan. Kalo aplikasinya dikenal, konfirmasi dulu sebelum isolate.',
-        'Block IOC-nya. Kalo kena lebih dari satu host, block di seluruh tenant dulu.',
+        'Block IOC-nya: hash di Cortex XDR, IP lewat responder, domain lewat tim firewall.',
         'Eskalasi ke L2. Kalo indikatornya hash, retrieve file buat bukti.'
+      ]
+    },
+    pua: {
+      title: 'PUA dari blocklist, bukan indikator serangan.',
+      lead: 'Nggak perlu isolate, kecuali ada tanda lain di host-nya.',
+      verdict: 'True Positive, policy violation',
+      next: [
+        'Remote access tool: lanjut ke flow Unauthorized Remote Access Tool, cek sempet dipake remote atau nggak.',
+        'Selain itu: cek child process dan koneksinya, terus catet cuma di-download, ke-install, atau dipake.',
+        'Tiket helpdesk buat uninstall atau hapus file.'
       ]
     },
     usang: {

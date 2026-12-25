@@ -61,18 +61,75 @@ dataset = xdr_data
           next: 'versi'
         },
         {
-          label: 'Di-spawn script, Office, atau process aneh',
-          note: 'Kemungkinan dipasang pihak lain. Eskalasi.',
-          said: 'Di-spawn script, Office, atau process yang nggak wajar.',
-          finding: 'Tool remote access dijalankan oleh process yang tidak wajar (script, Office, atau process lain), bukan oleh interaksi user.',
+          label: 'Di-spawn process aneh, atau service SYSTEM tanpa riwayat IT',
+          note: 'Script, Office, atau persistence. Eskalasi.',
+          said: 'Di-spawn process nggak wajar, atau jalan sebagai service SYSTEM tanpa riwayat install IT.',
+          finding: 'Tool remote access dijalankan oleh process yang tidak wajar atau berjalan sebagai service SYSTEM tanpa riwayat instalasi dari IT.',
           end: 'eskalasi'
         },
         {
-          label: 'Jalan sebagai service SYSTEM tanpa riwayat install IT',
-          note: 'Bisa jadi persistence. Eskalasi.',
-          said: 'Jalan sebagai service SYSTEM tanpa riwayat install IT.',
-          finding: 'Tool remote access berjalan sebagai service dengan konteks SYSTEM tanpa riwayat instalasi dari IT.',
-          end: 'eskalasi'
+          label: 'Kosong, file-nya cuma ada di disk',
+          note: 'Biasanya alert Detected (Scanned).',
+          said: 'Nggak ada process start, file cuma ada di disk.',
+          finding: 'Tidak ditemukan eksekusi tool remote access pada host dalam 30 hari terakhir.',
+          next: 'disk'
+        }
+      ]
+    },
+
+    disk: {
+      title: 'Beneran nggak pernah jalan?',
+      lead: 'Cek koneksi dari tool-nya sama jejak file-nya sebelum nyimpulin.',
+      queries: [
+        {
+          label: 'Koneksi dari tool',
+          text: `
+dataset = xdr_data
+| filter agent_hostname contains "{{hostname}}"
+| filter actor_process_image_name contains "{{tool}}"
+| alter user = actor_effective_username, process = actor_process_image_name,
+        process_path = actor_process_image_path, remote_domain = action_external_hostname
+| comp count() as event_count, min(_time) as first_seen, max(_time) as last_seen
+       by user, process, process_path, remote_domain
+| sort desc last_seen`
+        },
+        {
+          label: 'Jejak file',
+          text: `
+dataset = xdr_data
+| filter agent_hostname contains "{{hostname}}"
+| filter event_type = ENUM.FILE and action_file_path contains "{{tool}}"
+| alter process = actor_process_image_name, file_path = action_file_path, user = actor_effective_username
+| comp count() as event_count, min(_time) as first_seen, max(_time) as last_seen by process, file_path, user
+| sort asc first_seen`
+        },
+        {
+          label: 'Data host mulai kapan',
+          text: `
+dataset = xdr_data
+| filter agent_hostname contains "{{hostname}}"
+| alter hostname = agent_hostname
+| comp min(_time) as first_seen, max(_time) as last_seen by hostname`
+        }
+      ],
+      look: [
+        ['remote_domain relay', 'Misal `net.anydesk.com`. Berarti pernah konek, severity naik.'],
+        ['Jejak file kosong', 'Kemungkinan file-nya udah ada sebelum data host ini mulai kecatat.'],
+        ['first_seen host', 'Kalo baru beberapa hari, bukti "nggak pernah jalan" ikut pendek.']
+      ],
+      trap: 'Nulis "tidak pernah dijalankan" tanpa batas waktu. Yang bener: tidak ditemukan eksekusi sejak tanggal data host-nya mulai.',
+      branches: [
+        {
+          label: 'Nggak ada process maupun koneksi',
+          said: 'Cuma ada di disk, nggak ada koneksi.',
+          finding: 'Tidak ditemukan process maupun koneksi dari tool tersebut pada data yang tersedia. File hanya tersimpan di disk.',
+          next: 'fleet'
+        },
+        {
+          label: 'Ternyata ada process atau koneksi',
+          said: 'Ternyata ada jejak process atau koneksi.',
+          finding: 'Ditemukan jejak process atau koneksi dari tool tersebut.',
+          next: 'versi'
         }
       ]
     },
@@ -270,7 +327,7 @@ ORDER BY event_count DESC
 START '{{mulai}}' STOP '{{selesai}}'`
         }
       ],
-      why: 'Kalo tool yang sama ada di banyak host, lebih masuk akal satu tiket buat semuanya plus usulan blokir di level fleet, daripada nutup satu-satu.',
+      why: 'Kalo tool yang sama ada di banyak host, lebih masuk akal satu tiket temuan buat semuanya plus usulan blokir di level fleet, daripada nutup satu-satu.',
       look: [
         ['hostname', 'Ada host lain selain yang lagi lo pegang?'],
         ['child_sha256', 'Hash sama berarti file yang sama, kemungkinan disebar dari satu sumber.'],
@@ -280,7 +337,7 @@ START '{{mulai}}' STOP '{{selesai}}'`
       branches: [
         {
           label: 'Ada host lain yang pake tool yang sama',
-          note: 'Satu tiket buat semua host.',
+          note: 'Satu tiket temuan, helpdesk per device.',
           said: 'Ada host lain yang pake tool yang sama.',
           finding: 'Tool yang sama juga ditemukan pada host lain.',
           end: 'policy-fleet'
@@ -323,7 +380,8 @@ START '{{mulai}}' STOP '{{selesai}}'`
       next: [
         'Block hash exe utamanya, bukan cuma DLL komponennya.',
         'Bikin tiket remove ke helpdesk. Hindarin wording yang nuduh user, fokus ke kondisi device dan risikonya.',
-        'Teks tiket jangan pake tanda kutip dua atau backslash. Responder nolak dengan HTTP 400.',
+        'Cuma ada di disk? Severity condong Low, dan tiketnya minta hapus folder, bukan uninstall.',
+        'Teks tiket jangan pake tanda kutip dua. Backslash di path ditulis dobel, misal `C:\\\\Users`. Salah format bikin responder nolak dengan HTTP 400.',
         'Konfirmasi kebutuhan kerjanya ke user dan atasannya.'
       ]
     },
@@ -332,9 +390,10 @@ START '{{mulai}}' STOP '{{selesai}}'`
       lead: 'Masih policy violation, tapi skalanya fleet.',
       verdict: 'True Positive, policy violation',
       next: [
-        'Satu tiket buat semua host, jangan dipecah.',
+        'Satu tiket temuan buat semua host. Tiket helpdesk dipecah per device kalo PIC-nya beda.',
+        'Cuma ada di disk? Tiketnya minta hapus folder, bukan uninstall.',
         'Block hash exe utamanya dan usulin blokir di level fleet.',
-        'Teks tiket jangan pake tanda kutip dua atau backslash. Responder nolak dengan HTTP 400.',
+        'Teks tiket jangan pake tanda kutip dua. Backslash di path ditulis dobel, misal `C:\\\\Users`. Salah format bikin responder nolak dengan HTTP 400.',
         'Konfirmasi kebutuhan kerjanya ke tiap user dan atasannya.'
       ]
     }

@@ -75,6 +75,7 @@ dataset = xdr_data
       look: [
         ['-enc, FromBase64String', 'Decode dulu. Encoded doang belum bukti, isinya yang nentuin.'],
         ['iex + DownloadString', 'Download terus jalanin di memori. Pola staging.'],
+        ['iex + ReadAllText', 'Baca file lokal, bukan download. Cek isi file-nya.'],
         ['pOwErShEll', 'Huruf diacak. Script sah hampir nggak pernah gini.'],
         ['process', 'Parent `WmiPrvSe.exe`, Office, `mshta`, `wscript`: eskalasi apa pun isinya.']
       ],
@@ -90,6 +91,44 @@ dataset = xdr_data
           label: 'Operasi wajar, atau encoded yang isinya wajar',
           finding: 'Command line script berisi operasi yang wajar.',
           next: 'lokasi'
+        },
+        {
+          label: 'Manggil file script, atau `iex` dari file lokal',
+          note: 'Isinya belom keliatan di command line.',
+          said: 'Manggil file script, atau iex dari file lokal.',
+          finding: 'Command line memanggil file script lokal sehingga isi script perlu diperiksa.',
+          next: 'isi'
+        }
+      ]
+    },
+
+    isi: {
+      title: 'Isi script-nya ngapain?',
+      lead: 'Langkah ini nggak pake query. Baca file-nya langsung.',
+      manual: [
+        'Ambil file-nya lewat File Retrieval di Action Center, atau minta ke pemiliknya. Ambil juga file lain yang dia panggil.',
+        'Baca utuh. Cari download, payload encoded, bikin user atau scheduled task, dan akses credential.',
+        'Ada PowerShell transcript atau log aplikasi? Cocokin jamnya sama jam alert.'
+      ],
+      why: 'Satu file `.bat` bisa nyimpen batch dan PowerShell sekaligus, terus manggil isinya sendiri pake `Invoke-Expression`. Polanya mirip download cradle, padahal yang dibaca file lokal.',
+      trap: 'Nilai dari kata `Invoke-Expression` doang. Yang nentuin teks yang dijalanin itu datengnya dari mana.',
+      ask: 'Isinya gimana?',
+      branches: [
+        {
+          label: 'Ada download, payload tersembunyi, atau persistence',
+          finding: 'Isi script memuat download, payload tersembunyi, atau persistence.',
+          end: 'eskalasi'
+        },
+        {
+          label: 'Bersih, script operasional biasa',
+          note: 'Misal start, stop, atau health check service.',
+          finding: 'Pemeriksaan isi script menunjukkan operasi rutin tanpa download maupun payload berbahaya.',
+          next: 'lokasi'
+        },
+        {
+          label: 'File-nya nggak bisa diambil',
+          finding: 'Isi script belum dapat diperiksa.',
+          end: 'eskalasi'
         }
       ]
     },
@@ -113,8 +152,8 @@ dataset = xdr_data
           next: 'agent'
         },
         {
-          label: 'IDE, terminal, atau aplikasi developer',
-          finding: 'Script berjalan dari folder wajar dengan akar rantai IDE, terminal, atau aplikasi developer yang dikenal.',
+          label: 'IDE, terminal, aplikasi developer, atau service internal',
+          finding: 'Script berjalan dari folder wajar dengan akar rantai IDE, terminal, aplikasi developer, atau service internal yang dikenal.',
           next: 'wajar'
         }
       ]
@@ -157,7 +196,7 @@ dataset = xdr_data
 | sort desc exec_count`,
       look: [
         ['user', 'Developer di laptopnya sendiri: condong aman. User non teknis: curiga.'],
-        ['Server produksi', 'Script dadakan di sana jarang wajar.'],
+        ['Server produksi', 'Script dadakan di sana jarang wajar. Script operasional wajar kalo pemiliknya jelas.'],
         ['Akun service', 'Kalo bukan automation yang dikenal, berat.']
       ],
       trap: 'Kaget liat 17 alert di satu incident. Biasanya itu satu sesi kerja, bukan 17 serangan.',
