@@ -15,7 +15,8 @@ ForgeOps.addFlow({
       title: 'Siapa induk script host-nya?',
       lead: 'Satu kolom ini sering langsung bedain logon script dari lampiran phishing.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name in ("wscript.exe", "cscript.exe", "mshta.exe")
@@ -82,7 +83,8 @@ dataset = xdr_data
       title: 'File script-nya ada di mana?',
       lead: 'Cari siapa yang pertama kali nulis file-nya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path contains "{{nama_script}}"
@@ -133,7 +135,8 @@ dataset = xdr_data
       title: 'Shell command-nya ngapain?',
       lead: 'Liat child process yang diturunin script host.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter actor_process_image_name in ("wscript.exe", "cscript.exe", "mshta.exe",
@@ -164,9 +167,10 @@ dataset = xdr_data
 
     sebaran: {
       title: 'Script yang sama ada di host lain?',
-      lead: 'Pake rentang 30 hari.',
+      lead: 'Rentang 30 hari udah dipasang di query.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name in ("wscript.exe", "cscript.exe", "mshta.exe")
 | filter action_process_image_command_line contains "{{nama_script}}"

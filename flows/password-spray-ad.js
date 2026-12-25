@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'qradar password spray brute force 4625 4771 kerberos ad active directory vpn nat exchange lockout',
 
   inputs: [
-    { id: 'mulai', label: 'Mulai', placeholder: '2026-01-31 00:00:00' },
+    { id: 'mulai', label: 'Mulai (mundurin 30 menit)', placeholder: '2026-01-31 00:00:00' },
     { id: 'selesai', label: 'Selesai', placeholder: '2026-01-31 23:59:59' },
     { id: 'ip', label: 'IP sumber', placeholder: 'IP dari offense' },
     { id: 'users', label: 'Username yang gagal', placeholder: "'user1', 'user2'" },
@@ -21,8 +21,8 @@ ForgeOps.addFlow({
       lang: 'AQL · QRadar',
       query: `
 SELECT sourceip, UNIQUECOUNT(username) AS user_count, COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE "EventID" IN ('4625', '4771')
 GROUP BY sourceip
@@ -38,7 +38,7 @@ START '{{mulai}}' STOP '{{selesai}}'`,
         ['4771 code 0x18', 'Kerberos: password salah.'],
         ['4625 sub status', '`0xC0000064` user nggak ada. `0xC000006A` password salah.']
       ],
-      trap: 'Hasil kosong atau error? Cek nama properti EventID di QRadar (bisa "Event ID") dan tipenya: coba tanpa kutip, `IN (4625, 4771)`.',
+      trap: 'Hasil kosong atau error? Cek nama properti EventID di QRadar (bisa "Event ID") dan tipenya: coba tanpa kutip, `IN (4625, 4771)`. Jam di hasil itu jam device, sedangkan Mulai dan Selesai nyaring jam QRadar yang bisa telat belasan menit. Jam device kosong atau ngaco? Ganti `devicetime` ke `starttime`.',
       branches: [
         {
           label: 'Satu source, banyak user beda',
@@ -106,8 +106,8 @@ START '{{mulai}}' STOP '{{selesai}}'`,
           label: 'User yang gagal',
           text: `
 SELECT username, COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE "EventID" IN ('4625', '4771') AND sourceip = '{{ip}}'
 GROUP BY username
@@ -118,8 +118,8 @@ START '{{mulai}}' STOP '{{selesai}}'`
           label: '4624 buat user itu',
           text: `
 SELECT username, COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE "EventID" = '4624' AND sourceip = '{{ip}}'
   AND username IN ({{users}})

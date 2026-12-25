@@ -16,7 +16,8 @@ ForgeOps.addFlow({
       title: 'Siapa akar rantainya?',
       lead: 'Ambil CGO dari alert. Cek path, user, dan child yang dibikin.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "{{proses}}"

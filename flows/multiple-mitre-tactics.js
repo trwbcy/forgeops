@@ -43,7 +43,8 @@ ForgeOps.addFlow({
       title: 'CGO-nya dikenal dan signed vendor yang jelas?',
       lead: 'Ambil dari panel Causality Group Owner Details: nama, path, command line, signature.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter causality_actor_process_image_name = "{{cgo}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
@@ -70,7 +71,8 @@ dataset = xdr_data
       title: 'Ada yang nebeng di rantainya?',
       lead: 'Penyaring tercepat: cari yang nggak signed Microsoft. Time frame sesuai Activity time.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_signature_vendor != "Microsoft Corporation"
@@ -101,7 +103,8 @@ dataset = xdr_data
       title: 'PowerShell-nya jalanin apa?',
       lead: 'Baca ujung perintahnya: script apa yang akhirnya dijalanin.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "powershell.exe"
@@ -132,7 +135,8 @@ dataset = xdr_data
       title: 'Koneksi keluarnya jatuh di dalem window task?',
       lead: 'Petain jam koneksi ke jam mulai dan selesai tiap task.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip, action_remote_port as remote_port,
@@ -158,7 +162,8 @@ dataset = xdr_data
       title: 'Isi bungkusnya apa?',
       lead: 'Buka tab Alerts di incident. Terus ringkas pola koneksinya dalam satu tabel.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | alter process = actor_process_image_name, process_path = actor_process_image_path,
@@ -195,7 +200,8 @@ dataset = xdr_data
       title: 'Aplikasi yang cerewet, atau beaconing?',
       lead: 'Liat jeda antar koneksi ke satu tujuan.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter actor_process_image_name = "{{proses}}"

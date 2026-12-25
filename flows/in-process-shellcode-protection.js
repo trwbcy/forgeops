@@ -58,7 +58,8 @@ ForgeOps.addFlow({
       title: 'Dokumen apa yang dibuka, dari mana?',
       lead: 'Ambil nama dokumen dari command line di alert. Cari siapa yang pertama nulis.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path contains "{{nama_dokumen}}"
@@ -94,7 +95,8 @@ dataset = xdr_data
         {
           label: 'Process anak',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter actor_process_image_name = "{{proses}}"
@@ -105,7 +107,8 @@ dataset = xdr_data
         {
           label: 'Modul yang ke-load',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.LOAD_IMAGE
 | filter actor_process_image_name = "{{proses}}"
@@ -116,7 +119,8 @@ dataset = xdr_data
         {
           label: 'File dan registry',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter event_type = ENUM.FILE or event_type = ENUM.REGISTRY
@@ -150,7 +154,8 @@ dataset = xdr_data
       title: 'Koneksi keluarnya ke mana?',
       lead: 'Cocokin tujuannya sama vendor aplikasinya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter event_type = ENUM.NETWORK

@@ -17,7 +17,8 @@ ForgeOps.addFlow({
       title: 'Process apa, dan jalan dari mana?',
       lead: 'Tiga hal yang selalu kepake: path, signer, sama siapa yang jalanin.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter agent_hostname contains "{{hostname}}"
 | filter action_process_image_name = "{{proses}}"
@@ -59,7 +60,8 @@ dataset = xdr_data
       title: 'Dia konek ke mana?',
       lead: 'Ringkas per IP, port, sama domain.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
@@ -89,9 +91,10 @@ dataset = xdr_data
 
     sebaran: {
       title: 'Host lain ada juga?',
-      lead: 'Pake rentang 30 hari.',
+      lead: 'Rentang 30 hari udah dipasang di query.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter action_process_image_name = "{{proses}}"
 | alter hostname = agent_hostname, child_process_path = action_process_image_path

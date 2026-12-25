@@ -15,7 +15,8 @@ ForgeOps.addFlow({
       title: 'Kenapa signer ini dibatasi?',
       lead: 'Catet nama signer dan status sertifikatnya. Ini inti alert-nya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS
 | filter action_process_image_name = "{{nama_file}}"
@@ -92,7 +93,8 @@ dataset = xdr_data
         {
           label: 'Yang nulis file',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path contains "{{nama_file}}"
@@ -108,7 +110,8 @@ dataset = xdr_data
         {
           label: 'Yang jalanin',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "{{nama_file}}"

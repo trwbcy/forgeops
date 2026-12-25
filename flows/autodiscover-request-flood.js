@@ -5,7 +5,7 @@ ForgeOps.addFlow({
   keys: 'qradar autodiscover exchange enumerasi user enumeration user-agent java ticket flood email spray',
 
   inputs: [
-    { id: 'mulai', label: 'Mulai', placeholder: '2026-01-31 00:00:00' },
+    { id: 'mulai', label: 'Mulai (mundurin 30 menit)', placeholder: '2026-01-31 00:00:00' },
     { id: 'selesai', label: 'Selesai', placeholder: '2026-01-31 23:59:59' },
     { id: 'url_field', label: 'Properti URL', placeholder: 'nama properti di QRadar' },
     { id: 'ua_field', label: 'Properti User-Agent', placeholder: 'nama properti di QRadar' },
@@ -23,8 +23,8 @@ ForgeOps.addFlow({
           label: 'Per User-Agent',
           text: `
 SELECT "{{ua_field}}" AS user_agent, UNIQUECOUNT(sourceip) AS ip_count, COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE "{{url_field}}" ILIKE '%/autodiscover%'
 GROUP BY "{{ua_field}}"
@@ -35,8 +35,8 @@ START '{{mulai}}' STOP '{{selesai}}'`
           label: 'Per IP',
           text: `
 SELECT sourceip, COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE "{{url_field}}" ILIKE '%/autodiscover%'
 GROUP BY sourceip
@@ -53,7 +53,7 @@ START '{{mulai}}' STOP '{{selesai}}'`
         ['User-Agent Java sama di semua IP', 'Satu tool di belakang banyak IP.'],
         ['User-Agent Outlook atau mobile', 'Klien Exchange beneran. Bisa noise konfigurasi.']
       ],
-      trap: 'Ratusan offense atau tiket dari rule ini bisa satu kejadian. Satuin jadi satu case, jangan ditutup satu-satu.',
+      trap: 'Ratusan offense atau tiket dari rule ini bisa satu kejadian. Satuin jadi satu case, jangan ditutup satu-satu. Jam di hasil itu jam device, sedangkan Mulai dan Selesai nyaring jam QRadar yang bisa telat belasan menit. Jam device kosong atau ngaco? Ganti `devicetime` ke `starttime`.',
       branches: [
         {
           label: 'Banyak IP sekali pakai, User-Agent tool yang sama',

@@ -17,7 +17,8 @@ ForgeOps.addFlow({
       title: 'LOLBin-nya golongan mana?',
       lead: 'Time frame ikutin Activity time di alert, tambah 15 menit di kedua sisi.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter actor_process_image_name in ("certutil.exe", "mshta.exe", "regsvr32.exe",
@@ -56,7 +57,8 @@ dataset = xdr_data
       title: 'Command line-nya mau ngapain?',
       lead: 'Cari pola download cradle.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "{{lolbin}}"
@@ -88,7 +90,8 @@ dataset = xdr_data
       title: 'Abis konek, jadi ngapain?',
       lead: 'Command line jawab "mau ngapain". Ini jawab "jadi ngapain".',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{lolbin}}"
 | filter event_type = ENUM.FILE or event_type = ENUM.PROCESS
@@ -165,7 +168,8 @@ dataset = xdr_data
       title: 'Tujuannya masuk akal buat aplikasi itu?',
       lead: 'Cek reputasi domain publiknya, terus liat host lain yang ke sana.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_external_hostname contains "{{domain}}"
 | alter hostname = agent_hostname, process = actor_process_image_name,

@@ -15,7 +15,8 @@ ForgeOps.addFlow({
       title: 'Siapa akar rantainya?',
       lead: 'Ambil CGO dari alert. Yang dicek akarnya, bukan process yang diblok.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | alter root_process = causality_actor_process_image_name, process = actor_process_image_name,
@@ -56,7 +57,8 @@ dataset = xdr_data
       title: 'Siapa yang manggil WMI dari luar?',
       lead: 'Set time range ke jendela alert, 15 menit sebelum dan sesudah. Cari koneksi masuk.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK and event_sub_type = ENUM.NETWORK_STREAM_ACCEPT
 | alter remote_ip = action_remote_ip, local_port = action_local_port, process = actor_process_image_name

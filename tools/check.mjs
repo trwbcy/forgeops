@@ -80,6 +80,12 @@ for (const file of files) {
     const qs = s.queries || (s.query ? [{ text: s.query }] : []);
     if (!qs.length && !s.manual) err(file, `${at}: butuh query, queries, atau manual`);
     for (const q of qs) { if (!q.text) err(file, `${at}: ada query tanpa text`); checkPh(at, q.text); }
+    for (const q of qs) {
+      const t = String(q.text || '').trim();
+      if (!/dataset\s*=/.test(t)) continue;
+      if (!/^config case_sensitive = false( timeframe = \d+d)?\n\| dataset/.test(t)) err(file, `${at}: query XQL harus dibuka satu baris "config case_sensitive = false", boleh ditambah "timeframe = 30d"`);
+      if ((t.match(/^\|?\s*config\b/gm) || []).length > 1) err(file, `${at}: baris config cuma boleh satu`);
+    }
     if (s.queries && s.queries.length > 1) for (const q of s.queries) if (!q.label) err(file, `${at}: kalo query lebih dari satu, tiap query butuh label`);
     const br = s.branches || [];
     if (br.length < 2) err(file, `${at}: minimal 2 cabang`);

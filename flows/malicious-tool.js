@@ -54,9 +54,10 @@ ForgeOps.addFlow({
 
     siapa: {
       title: 'Siapa yang jalanin?',
-      lead: 'Pake rentang 30 hari. Alert bisa muncul dari scan file lama.',
+      lead: 'Rentang 30 hari udah dipasang di query. Alert bisa muncul dari scan file lama.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_sha256 = "{{sha256}}" or action_process_image_name = "{{nama_file}}"
@@ -104,7 +105,8 @@ dataset = xdr_data
         {
           label: 'Di host ini',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE and action_file_path contains "{{nama_file}}"
 | alter process = actor_process_image_name, file_path = action_file_path,
@@ -116,7 +118,8 @@ dataset = xdr_data
         {
           label: 'Di host lain',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.FILE and action_file_path contains "{{nama_file}}"
 | alter hostname = agent_hostname, file_path = action_file_path
 | comp min(_time) as first_seen, max(_time) as last_seen by hostname, file_path
@@ -194,7 +197,8 @@ dataset = xdr_data
       title: 'Filenya datang dari mana, dijalanin gimana?',
       lead: 'Liat siapa yang nulis file-nya ke disk.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path contains "{{nama_file}}"
@@ -232,7 +236,8 @@ dataset = xdr_data
         {
           label: 'Process yang dijalanin tool',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter actor_process_image_name = "{{nama_file}}"
@@ -243,7 +248,8 @@ dataset = xdr_data
         {
           label: 'Jumlah tujuan',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter actor_process_image_name = "{{nama_file}}"

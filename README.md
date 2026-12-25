@@ -90,6 +90,8 @@ ForgeOps.addFlow({
 
 - **Placeholder** pake `{{id}}`, dan `id`-nya harus ada di `inputs`. Input cuma muncul di langkah yang query-nya make dia.
 - **Query** ditulis di antara backtick. Kalo ada backslash, tulis dobel (`\\.` buat `\.`). Jangan ada `${` di dalemnya.
+- **Tiap query XQL** dibuka satu baris `config case_sensitive = false`. Query yang nyari riwayat atau lintas host ditambah `timeframe = 30d` di baris yang sama. Query yang harus ngikut jam alert jangan dikasih `timeframe`, soalnya itu nimpa time picker. Dua baris `config` ditolak editor.
+- **Query AQL** nampilin `devicetime`, bukan `starttime`. `START` dan `STOP` tetep nyaring jam QRadar.
 - **Di teks biasa**, `kata` di antara backtick jadi font kode.
 - **Cabang** idealnya 2 sampai 3, maksimal 4. Label-nya pake bahasa hasil query ("path di Downloads"), bukan bahasa kesimpulan ("mencurigakan").
 - **`finding`** itu yang masuk closure note, jadi tulis formal dan berdiri sendiri. Kalo kosong, cabang itu nggak nyumbang kalimat.

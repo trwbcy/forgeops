@@ -8,7 +8,7 @@ ForgeOps.addFlow({
     { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'tool', label: 'Nama tool', value: 'anydesk' },
     { id: 'ip', label: 'IP host', placeholder: 'IP pas eksekusi' },
-    { id: 'mulai', label: 'Mulai', placeholder: '2026-01-31 00:00:00' },
+    { id: 'mulai', label: 'Mulai (mundurin 30 menit)', placeholder: '2026-01-31 00:00:00' },
     { id: 'selesai', label: 'Selesai', placeholder: '2026-01-31 23:59:59' },
     { id: 'logsource', label: 'Tipe log source firewall', placeholder: 'nama tipe di QRadar' },
     { id: 'sha256', label: 'SHA256 komponen', placeholder: 'hash dari alert' },
@@ -20,9 +20,10 @@ ForgeOps.addFlow({
   steps: {
     siapa: {
       title: 'Siapa yang jalanin, dan gimana caranya?',
-      lead: 'Pake rentang 30 hari. Liat path, parent, sama command line-nya.',
+      lead: 'Rentang 30 hari udah dipasang di query. Liat path, parent, sama command line-nya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
     and event_type = ENUM.PROCESS
     and (action_process_image_name ~= "(?i)(anydesk|rustdesk|teamviewer|ultraviewer)"
@@ -84,7 +85,8 @@ dataset = xdr_data
         {
           label: 'Koneksi dari tool',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name contains "{{tool}}"
 | alter user = actor_effective_username, process = actor_process_image_name,
@@ -96,7 +98,8 @@ dataset = xdr_data
         {
           label: 'Jejak file',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE and action_file_path contains "{{tool}}"
 | alter process = actor_process_image_name, file_path = action_file_path, user = actor_effective_username
@@ -106,7 +109,8 @@ dataset = xdr_data
         {
           label: 'Data host mulai kapan',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | alter hostname = agent_hostname
 | comp min(_time) as first_seen, max(_time) as last_seen by hostname`
@@ -173,7 +177,8 @@ dataset = xdr_data
         {
           label: 'Koneksi di Cortex',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
     and event_type = ENUM.NETWORK
     and (actor_process_image_name ~= "(?i)(anydesk|rustdesk|teamviewer)"
@@ -185,7 +190,7 @@ dataset = xdr_data
         {
           label: 'Port khas di QRadar',
           text: `
-SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS event_time,
+SELECT DATEFORMAT(devicetime,'yyyy-MM-dd HH:mm:ss') AS event_time,
        LOGSOURCENAME(logsourceid) AS log_source,
        destinationip, destinationport,
        QIDNAME(qid) AS event_name,
@@ -193,7 +198,7 @@ SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS event_time,
 FROM events
 WHERE sourceip = '{{ip}}'
   AND destinationport IN (6568, 7070, 5938, 21115, 21116, 21117, 21118, 21119)
-ORDER BY starttime ASC
+ORDER BY devicetime ASC
 START '{{mulai}}' STOP '{{selesai}}'`
         },
         {
@@ -202,8 +207,8 @@ START '{{mulai}}' STOP '{{selesai}}'`
 SELECT destinationip, destinationport,
        LOGSOURCENAME(logsourceid) AS log_source,
        COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE sourceip = '{{ip}}'
   AND LOGSOURCETYPENAME(devicetype) ILIKE '%{{logsource}}%'
@@ -226,7 +231,7 @@ START '{{mulai}}' STOP '{{selesai}}'`
         ['Sesi harian', 'Muncul di jam kerja beberapa hari berturut-turut berarti beneran dipake.'],
         ['Bukan sesi', 'Polling pendek berulang yang tetep ada di luar jam eksekusi, atau DNS doang.']
       ],
-      trap: 'Sebelum nyimpulin "nggak ada sesi": pastiin IP host pas eksekusi sama kayak yang lo pake (DHCP bisa ganti), host nggak lagi di jaringan luar, dan IP-nya emang kecatat di log firewall. Agent juga nggak nyatet semua koneksi.',
+      trap: 'Sebelum nyimpulin "nggak ada sesi": pastiin IP host pas eksekusi sama kayak yang lo pake (DHCP bisa ganti), host nggak lagi di jaringan luar, dan IP-nya emang kecatat di log firewall. Agent juga nggak nyatet semua koneksi. Jam di hasil itu jam device, sedangkan Mulai dan Selesai nyaring jam QRadar yang bisa telat belasan menit. Jam device kosong atau ngaco? Ganti `devicetime` ke `starttime`.',
       branches: [
         {
           label: 'Ada sesi ke IP nggak dikenal atau di luar jam kerja',
@@ -257,13 +262,13 @@ START '{{mulai}}' STOP '{{selesai}}'`
       lead: 'Cocokin IP host ke user lewat event logon domain di jam sesi.',
       lang: 'AQL · QRadar',
       query: `
-SELECT DATEFORMAT(starttime,'yyyy-MM-dd HH:mm:ss') AS event_time,
+SELECT DATEFORMAT(devicetime,'yyyy-MM-dd HH:mm:ss') AS event_time,
        username, "EventID" AS event_id,
        LOGSOURCENAME(logsourceid) AS log_source
 FROM events
 WHERE sourceip = '{{ip}}'
   AND "EventID" IN ('4624', '4768', '4769')
-ORDER BY starttime ASC
+ORDER BY devicetime ASC
 START '{{mulai}}' STOP '{{selesai}}'`,
       why: 'IP cuma nunjuk device. Yang ditanya di laporan: akun siapa yang lagi make device itu pas sesi jalan.',
       look: [
@@ -294,7 +299,8 @@ START '{{mulai}}' STOP '{{selesai}}'`,
         {
           label: 'Process di host lain',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
     and action_process_image_name ~= "(?i){{tool}}"
 | alter hostname = agent_hostname, child_process_path = action_process_image_path,
@@ -306,7 +312,8 @@ dataset = xdr_data
         {
           label: 'Hash komponen',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.FILE
 | filter action_file_sha256 = "{{sha256}}"
 | alter hostname = agent_hostname, file_path = action_file_path
@@ -317,8 +324,8 @@ dataset = xdr_data
           label: 'Remote.Access di QRadar',
           text: `
 SELECT sourceip, UNIQUECOUNT(destinationip) AS ip_count, COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE "{{kategori_field}}" = 'Remote.Access'
   AND LOGSOURCETYPENAME(devicetype) ILIKE '%{{logsource}}%'

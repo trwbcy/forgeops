@@ -4,7 +4,8 @@
     {
       label: 'Modul yang di-load',
       text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.LOAD_IMAGE
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{binary}}"
@@ -15,7 +16,8 @@ dataset = xdr_data
     {
       label: 'Koneksi jaringan',
       text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{binary}}"
@@ -27,7 +29,8 @@ dataset = xdr_data
     {
       label: 'Child process',
       text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{binary}}"
@@ -61,7 +64,8 @@ dataset = xdr_data
         title: 'Binary-nya ada di mana?',
         lead: 'Lokasi tuh pembeda paling kuat dan paling murah buat dicek.',
         query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter agent_hostname contains "{{hostname}}"
 | filter action_process_image_name = "{{binary}}"
@@ -213,9 +217,10 @@ dataset = xdr_data
 
       sebaran: {
         title: 'Muncul di berapa host?',
-        lead: 'Pake rentang 30 hari.',
+        lead: 'Rentang 30 hari udah dipasang di query.',
         query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter action_process_image_name = "{{binary}}"
 | alter hostname = agent_hostname, child_process_path = action_process_image_path

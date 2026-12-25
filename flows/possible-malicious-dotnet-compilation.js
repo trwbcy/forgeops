@@ -16,7 +16,8 @@ ForgeOps.addFlow({
       title: 'Siapa akar rantainya?',
       lead: 'Liat juga folder Temp yang dipake compiler.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name in ("csc.exe", "vbc.exe", "cvtres.exe")
@@ -66,7 +67,8 @@ dataset = xdr_data
         {
           label: 'File yang ditulis compiler',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter actor_process_image_name in ("csc.exe", "cvtres.exe", "powershell.exe")
@@ -77,7 +79,8 @@ dataset = xdr_data
         {
           label: 'Process dari Temp',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_path contains "Temp"
@@ -89,7 +92,8 @@ dataset = xdr_data
         {
           label: 'Pemanggil abis kompilasi',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{pemanggil}}"
 | filter event_type = ENUM.FILE or event_type = ENUM.NETWORK

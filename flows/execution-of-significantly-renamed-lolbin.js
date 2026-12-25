@@ -15,9 +15,10 @@ ForgeOps.addFlow({
   steps: {
     profil: {
       title: 'Signature-nya valid, vendornya cocok?',
-      lead: 'Catet nama di disk dan OriginalFileName dari alert. Terus profilin pake rentang 30 hari.',
+      lead: 'Catet nama di disk dan OriginalFileName dari alert. Rentang 30 hari udah dipasang di query.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter action_process_image_name = "{{nama_disk}}"
 | alter hostname = agent_hostname, child_process_path = action_process_image_path, child_sha256 = action_process_image_sha256,
@@ -52,7 +53,8 @@ dataset = xdr_data
       title: 'SHA256-nya identik sama binary asli?',
       lead: 'Ambil hash dominan binary aslinya, bandingin sama hash dari langkah sebelumnya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter action_process_image_name = "{{binary_asli}}"
 | alter child_sha256 = action_process_image_sha256, child_process_path = action_process_image_path
@@ -99,7 +101,8 @@ dataset = xdr_data
       title: 'Command line-nya ngapain?',
       lead: 'Baca utuh, terus liat jarak antar eksekusinya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS
 | filter action_process_image_name = "{{nama_disk}}"
 | sort desc _time

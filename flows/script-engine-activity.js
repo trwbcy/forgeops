@@ -46,7 +46,8 @@ ForgeOps.addFlow({
         {
           label: 'Semua script engine',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name in ("powershell.exe", "pwsh.exe", "python.exe",
@@ -59,7 +60,8 @@ dataset = xdr_data
         {
           label: 'PowerShell mencurigakan',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name in ("powershell.exe", "pwsh.exe")
@@ -185,7 +187,8 @@ dataset = xdr_data
       title: 'Wajar nggak buat orang ini di mesin ini?',
       lead: 'Nggak ada file jahat yang bisa ditunjuk, jadi ini pertanyaan utamanya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name in ("powershell.exe", "python.exe", "node.exe",

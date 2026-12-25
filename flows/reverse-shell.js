@@ -16,7 +16,8 @@ ForgeOps.addFlow({
       title: 'Siapa yang jalanin shell-nya?',
       lead: 'Parent dan root process lebih penting dari shell-nya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name in ("cmd.exe", "powershell.exe", "pwsh.exe", "bash", "sh")
@@ -57,7 +58,8 @@ dataset = xdr_data
       title: 'Command line-nya cocok pola reverse shell?',
       lead: 'Query ini ngubah ke huruf kecil dulu biar huruf yang diacak nggak lolos.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | alter cmd_lower = lowercase(action_process_image_command_line)
@@ -93,7 +95,8 @@ dataset = xdr_data
       title: 'Abis konek, shell jalanin perintah apa?',
       lead: 'Ini bukti paling kuat. Bandingin jamnya sama jam koneksi.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter actor_process_image_name in ("cmd.exe", "powershell.exe", "pwsh.exe", "bash", "sh")
@@ -123,7 +126,8 @@ dataset = xdr_data
         {
           label: 'Koneksi dari shell',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter actor_process_image_name in ("cmd.exe", "powershell.exe", "pwsh.exe", "bash", "sh", "zsh", "dash")
@@ -136,7 +140,8 @@ dataset = xdr_data
         {
           label: 'Host lain ke IP yang sama',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{remote_ip}}"
 | alter hostname = agent_hostname, process = actor_process_image_name, remote_port = action_remote_port

@@ -41,7 +41,8 @@ ForgeOps.addFlow({
       title: 'Filenya sempet jalan?',
       lead: 'Sekalian keliatan sebarannya di host lain.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_sha256 = "{{sha256}}"
 | alter hostname = agent_hostname, child_process_path = action_process_image_path,
@@ -70,7 +71,8 @@ dataset = xdr_data
       title: 'Arahnya masuk atau keluar?',
       lead: 'Wajib dipastiin, jangan ditebak. Arah nentuin segalanya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}" or action_local_ip = "{{ioc}}"
 | alter direction = if(event_sub_type = ENUM.NETWORK_STREAM_ACCEPT, "inbound", if(event_sub_type = ENUM.NETWORK_STREAM_CONNECT, "outbound", "other"))
@@ -103,7 +105,8 @@ dataset = xdr_data
       title: 'Process apa yang bikin koneksi?',
       lead: 'Liat process, path, sama root process-nya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}"
 | alter hostname = agent_hostname, process = actor_process_image_name,
@@ -134,7 +137,8 @@ dataset = xdr_data
       title: 'Ada yang tembus?',
       lead: 'Liat host mana aja yang kena, terus cari tanda berhasil masuk.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}"
 | alter hostname = agent_hostname, process = actor_process_image_name,
@@ -163,12 +167,13 @@ dataset = xdr_data
 
     'kambuh-ip': {
       title: 'Indikator ini baru, atau kambuh?',
-      lead: 'Pake rentang 90 hari. Liat baris paling awal dan jarak antar kemunculan.',
+      lead: 'Rentang 90 hari udah dipasang, tapi data tenant bisa lebih pendek. Liat baris paling awal dan jarak antar kemunculan.',
       queries: [
         {
           label: 'Riwayat 90 hari',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 90d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}"
 | fields _time, agent_hostname as hostname, actor_process_image_name as process,
@@ -178,7 +183,8 @@ dataset = xdr_data
         {
           label: 'Berhasil atau tertahan',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 90d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{ioc}}"
 | sort desc _time
@@ -208,9 +214,10 @@ dataset = xdr_data
 
     'kambuh-hash': {
       title: 'Hash ini baru, atau kambuh?',
-      lead: 'Ulang query yang sama pake rentang 90 hari.',
+      lead: 'Query yang sama, rentangnya 90 hari. Data tenant bisa lebih pendek.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 90d
+| dataset = xdr_data
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_sha256 = "{{sha256}}"
 | alter hostname = agent_hostname, child_process_path = action_process_image_path,

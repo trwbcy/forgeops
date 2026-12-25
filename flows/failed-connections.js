@@ -17,7 +17,8 @@ ForgeOps.addFlow({
       title: 'Siapa yang nyoba konek?',
       lead: 'Time frame ikutin activity time di alert. Liat process paling atas.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | alter process = actor_process_image_name, process_path = actor_process_image_path
 | comp count() as conn_count, count_distinct(action_remote_ip) as ip_count,
@@ -60,7 +61,8 @@ dataset = xdr_data
       title: 'System lewat port apa, dan ke arah mana?',
       lead: 'Port di atas 49152 udah diringkas jadi satu baris. Catet local_ip-nya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^system$"
 | alter local_ip = action_local_ip,
@@ -112,7 +114,8 @@ dataset = xdr_data
       title: 'Siapa yang ngetuk host ini?',
       lead: 'Isi IP host dari kolom local_ip. Time frame ikutin first_seen sampe last_seen.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK and action_remote_ip = "{{ip_host}}"
 | filter action_remote_port in (445, 139, 135)
 | alter hostname = agent_hostname, process = actor_process_image_name,
@@ -153,9 +156,10 @@ dataset = xdr_data
 
     lokal: {
       title: 'Ada yang aneh di host ini pas jam kejadian?',
-      lead: 'Set time picker ke first_seen sampe last_seen. Jangan pake config timeframe, sering error.',
+      lead: 'Set time picker ke first_seen sampe last_seen. Jangan nambah baris `config` kedua, editor nolak dua `config` ditumpuk.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
     and event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | alter process = actor_process_image_name, child_process = action_process_image_name,
@@ -202,7 +206,8 @@ dataset = xdr_data
         {
           label: 'Per domain',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter process = actor_process_image_name, remote_domain = action_external_hostname
@@ -212,7 +217,8 @@ dataset = xdr_data
         {
           label: 'Per pemilik IP',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | iploc action_remote_ip loc_asn_org as asn_org, loc_country as country
@@ -223,7 +229,8 @@ dataset = xdr_data
         {
           label: 'Per port',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter remote_port = action_remote_port
@@ -291,7 +298,8 @@ dataset = xdr_data
       title: 'Jedanya rapi dan terus-terusan?',
       lead: 'Liat selisih waktu antar percobaan ke satu IP itu.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$" and action_remote_ip = "{{remote_ip}}"
 | fields _time, actor_process_image_name as process, action_remote_ip as remote_ip,
@@ -328,7 +336,8 @@ dataset = xdr_data
         {
           label: 'Per pemilik IP',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | iploc action_remote_ip loc_asn_org as asn_org, loc_country as country
@@ -339,7 +348,8 @@ dataset = xdr_data
         {
           label: 'Per port',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}" and event_type = ENUM.NETWORK
 | filter actor_process_image_name ~= "(?i)^{{proses}}$"
 | alter remote_port = action_remote_port

@@ -19,7 +19,8 @@ ForgeOps.addFlow({
       title: 'Siapa yang minta domain-nya?',
       lead: 'Process lebih penting dari domainnya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter action_external_hostname contains "{{domain}}"
 | alter event = if(event_type = ENUM.NETWORK, "network", "other")
@@ -59,9 +60,10 @@ dataset = xdr_data
 
     induk: {
       title: 'Domain induknya tetap dan dikenal?',
-      lead: 'Baca domain induknya, bukan bagian acaknya. Rentang 30 hari.',
+      lead: 'Baca domain induknya, bukan bagian acaknya. Rentang 30 hari udah dipasang di query.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter action_external_hostname contains "{{domain_induk}}"
 | alter hostname = agent_hostname, process = actor_process_image_name
 | comp count() as conn_count by hostname, process
@@ -94,7 +96,8 @@ dataset = xdr_data
       title: 'Satu domain acak, atau banyak?',
       lead: 'Liat semua domain yang diminta process yang sama.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter action_external_hostname != null
@@ -132,7 +135,8 @@ dataset = xdr_data
         {
           label: 'Domain di jam yang sama',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter actor_process_image_name = "{{proses}}"
@@ -145,7 +149,8 @@ dataset = xdr_data
         {
           label: 'File dan process baru',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter (event_type = ENUM.FILE and action_file_name ~= "[.](exe|msi|zip|rar|7z|iso|js|vbs|bat|cmd|lnk|hta|ps1)$"
           and action_file_path ~= "(Downloads|Temp|Desktop)")
@@ -194,7 +199,8 @@ dataset = xdr_data
       title: 'Abis resolve, ada koneksi?',
       lead: 'Domain acak yang di-resolve terus diikutin koneksi itu tanda paling kuat.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{remote_ip}}"

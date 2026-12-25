@@ -47,7 +47,8 @@ ForgeOps.addFlow({
       title: 'Siapa ngelahirin siapa?',
       lead: 'Child yang sama bisa aman atau nggak, tergantung parent-nya.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "{{proses}}"
@@ -82,9 +83,10 @@ dataset = xdr_data
 
     baru: {
       title: 'Pasangan ini baru atau udah biasa?',
-      lead: 'Pake rentang 30 hari.',
+      lead: 'Rentang 30 hari udah dipasang di query.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "{{proses}}"
@@ -133,7 +135,8 @@ dataset = xdr_data
       title: 'Abis jalan, dia ngapain?',
       lead: 'Cari koneksi keluar, file baru, atau process lanjutan.',
       query: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter actor_process_image_name = "{{proses}}"
 | filter event_type = ENUM.PROCESS or event_type = ENUM.FILE or event_type = ENUM.NETWORK

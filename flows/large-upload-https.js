@@ -19,7 +19,8 @@ ForgeOps.addFlow({
         {
           label: 'Volume per process',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | alter process = actor_process_image_name, process_path = actor_process_image_path,
@@ -34,7 +35,8 @@ dataset = xdr_data
         {
           label: 'Path dan signature',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "{{proses}}"
@@ -89,7 +91,8 @@ dataset = xdr_data
       title: 'Datanya pergi ke mana?',
       lead: 'Golongin tujuannya, terus cek host lain yang upload ke tempat yang sama.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_external_hostname contains "{{domain}}"
 | alter hostname = agent_hostname, process = actor_process_image_name
@@ -126,12 +129,13 @@ dataset = xdr_data
 
     staging: {
       title: 'Ada tanda staging, dan volumenya wajar?',
-      lead: 'Arsip: rentang 2 jam sebelum sampe 30 menit sesudah upload. Baseline: 30 hari.',
+      lead: 'Arsip: rentang 2 jam sebelum sampe 30 menit sesudah upload. Baseline 30 hari udah dipasang di query.',
       queries: [
         {
           label: 'Arsip sebelum upload',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter action_file_path ~= "[.](zip|7z|rar|tar|gz)$"
@@ -147,7 +151,8 @@ dataset = xdr_data
         {
           label: 'Baseline 30 hari',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | alter event_date = format_timestamp("%Y-%m-%d", _time)

@@ -6,7 +6,7 @@ ForgeOps.addFlow({
   inputs: [
     { id: 'hostname', label: 'Hostname lengkap', placeholder: 'WS-CONTOH-01' },
     { id: 'remote_ip', label: 'IP sumber', placeholder: '203.0.113.10' },
-    { id: 'mulai', label: 'Mulai', placeholder: '2026-01-31 00:00:00' },
+    { id: 'mulai', label: 'Mulai (mundurin 30 menit)', placeholder: '2026-01-31 00:00:00' },
     { id: 'selesai', label: 'Selesai', placeholder: '2026-01-31 23:59:59' }
   ],
 
@@ -20,7 +20,8 @@ ForgeOps.addFlow({
         {
           label: 'Koneksi dengan IP sumber',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter action_remote_ip = "{{remote_ip}}"
@@ -33,7 +34,8 @@ dataset = xdr_data
         {
           label: 'Outbound ke port pool',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK and event_sub_type = ENUM.NETWORK_STREAM_CONNECT
 | filter action_remote_port in (3333, 4444, 5555, 14444)
@@ -76,12 +78,13 @@ dataset = xdr_data
 
     proses: {
       title: 'Ada process miner di host ini?',
-      lead: 'Cari flag miner di command line dan script baru di web root. Pake rentang 30 hari.',
+      lead: 'Cari flag miner di command line dan script baru di web root. Rentang 30 hari udah dipasang di query.',
       queries: [
         {
           label: 'Flag miner',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | alter cmd_lower = lowercase(action_process_image_command_line)
@@ -95,7 +98,8 @@ dataset = xdr_data
         {
           label: 'Script di web root',
           text: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.FILE
 | filter actor_process_image_name ~= "(?i)^(httpd|nginx|w3wp|php-fpm|java)"
@@ -142,8 +146,8 @@ dataset = xdr_data
       query: `
 SELECT sourceip, UNIQUECOUNT(destinationip) AS ip_count, UNIQUECOUNT(destinationport) AS port_count,
        COUNT(*) AS event_count,
-       DATEFORMAT(MIN(starttime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
-       DATEFORMAT(MAX(starttime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
+       DATEFORMAT(MIN(devicetime), 'yyyy-MM-dd HH:mm:ss') AS first_seen,
+       DATEFORMAT(MAX(devicetime), 'yyyy-MM-dd HH:mm:ss') AS last_seen
 FROM events
 WHERE sourceip = '{{remote_ip}}'
 GROUP BY sourceip
@@ -152,7 +156,7 @@ START '{{mulai}}' STOP '{{selesai}}'`,
         ['ip_count, port_count gede', 'Scanner internet yang nyisir banyak IP publik dan port.'],
         ['Reputasi', 'Cek di AbuseIPDB, GreyNoise, atau VirusTotal. Label scanner atau mass-scan itu cocok.']
       ],
-      trap: 'Jangan submit IP atau log internal ke layanan publik. Yang dicek cuma IP sumber publiknya. Di sebagian log source, sourceip itu IP relay atau router, bukan IP penyerang. Hasilnya aneh? Cek IP asli di payload.',
+      trap: 'Jangan submit IP atau log internal ke layanan publik. Yang dicek cuma IP sumber publiknya. Di sebagian log source, sourceip itu IP relay atau router, bukan IP penyerang. Hasilnya aneh? Cek IP asli di payload. Jam di hasil itu jam device, sedangkan Mulai dan Selesai nyaring jam QRadar yang bisa telat belasan menit. Jam device kosong atau ngaco? Ganti `devicetime` ke `starttime`.',
       branches: [
         {
           label: 'Nyisir banyak IP dan port, reputasi scanner',

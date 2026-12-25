@@ -20,7 +20,8 @@ ForgeOps.addFlow({
         {
           label: 'Upload per process',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | alter process = actor_process_image_name, process_path = actor_process_image_path,
@@ -32,7 +33,8 @@ dataset = xdr_data
         {
           label: 'Path, hash, signer',
           text: `
-dataset = xdr_data
+config case_sensitive = false
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.PROCESS and event_sub_type = ENUM.PROCESS_START
 | filter action_process_image_name = "{{proses}}"
@@ -71,7 +73,8 @@ dataset = xdr_data
       title: 'Datanya dikirim ke mana?',
       lead: 'Isi domain tujuan dari langkah sebelumnya. Liat juga host lain yang ngirim ke situ.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter event_type = ENUM.NETWORK
 | filter action_external_hostname contains "{{domain}}"
 | alter hostname = agent_hostname, process = actor_process_image_name
@@ -105,9 +108,10 @@ dataset = xdr_data
 
     waktu: {
       title: 'Kirimnya tiap kapan?',
-      lead: 'Pake rentang 30 hari. Jam yang sama tiap hari berarti job terjadwal.',
+      lead: 'Rentang 30 hari udah dipasang di query. Jam yang sama tiap hari berarti job terjadwal.',
       query: `
-dataset = xdr_data
+config case_sensitive = false timeframe = 30d
+| dataset = xdr_data
 | filter agent_hostname contains "{{hostname}}"
 | filter event_type = ENUM.NETWORK
 | filter actor_process_image_name = "{{proses}}" and action_external_hostname contains "{{domain}}"
